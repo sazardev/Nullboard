@@ -1,0 +1,17 @@
+package dev.nullboard.keyboard.ai
+
+import dev.nullboard.keyboard.data.settings.AiEngineChoice
+
+class AiEngineRegistry(
+    private val heuristic: LocalAiEngine,
+    private val llama: LocalAiEngine,
+) {
+    /** Always returns a usable engine, falling back when the choice is missing. */
+    fun resolve(choice: AiEngineChoice): LocalAiEngine {
+        val preferred = when (choice) {
+            AiEngineChoice.Heuristic -> heuristic
+            AiEngineChoice.LlamaCpp -> llama
+        }
+        return if (preferred.isAvailable) preferred else heuristic
+    }
+}

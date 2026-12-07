@@ -1,0 +1,85 @@
+package dev.nullboard.keyboard.data.settings
+
+enum class KeyboardTheme(val label: String) {
+    MonoDark("Mono oscuro"),
+    MonoLight("Mono claro"),
+    Paper("Papel"),
+    Contrast("Alto contraste"),
+    ;
+
+    val isLight: Boolean
+        get() = this == MonoLight || this == Paper
+}
+
+enum class AccentColor(val label: String, val argb: Long) {
+    NothingRed("Rojo Nothing", 0xFFD71921),
+    Mono("Mono", 0xFFEDEDED),
+    Graphite("Grafito", 0xFF8A8A8A),
+    Amber("Ámbar", 0xFFFFB000),
+    Mint("Menta", 0xFF7CE7B2),
+}
+
+enum class KeyboardFont(val label: String) {
+    Mono("Monoespaciada"),
+    Sans("Sans"),
+    Serif("Serif"),
+    Cursive("Cursiva"),
+}
+
+enum class KeyShape(val label: String) {
+    Squircle("Squircle"),
+    Rounded("Redondeada"),
+    Square("Cuadrada"),
+}
+
+enum class KeyboardLayout(val label: String) {
+    Qwerty("QWERTY"),
+    QwertyEs("QWERTY español"),
+    Azerty("AZERTY"),
+    Qwertz("QWERTZ"),
+    Dvorak("Dvorak"),
+}
+
+enum class AiEngineChoice(val label: String) {
+    Heuristic("Heurístico offline"),
+    LlamaCpp("Llama.cpp (no instalado)"),
+}
+
+enum class VoiceEngineChoice(val label: String) {
+    System("Voz del sistema"),
+    WhisperCpp("Whisper.cpp (no instalado)"),
+}
+
+/**
+ * Every user-facing knob of Nullboard. Immutable and persisted locally by
+ * [SettingsRepository]. Nothing here ever leaves the device.
+ */
+data class KeyboardSettings(
+    val theme: KeyboardTheme = KeyboardTheme.MonoDark,
+    val accent: AccentColor = AccentColor.NothingRed,
+    val font: KeyboardFont = KeyboardFont.Mono,
+    val keyShape: KeyShape = KeyShape.Squircle,
+    val keyHeightDp: Int = 54,
+    val fontSizeSp: Int = 20,
+    val showKeyBorders: Boolean = true,
+    val numberRow: Boolean = false,
+
+    val keySound: Boolean = true,
+    val soundVolume: Int = 35,
+    val haptics: Boolean = true,
+    val hapticStrength: Int = 35,
+
+    val layout: KeyboardLayout = KeyboardLayout.QwertyEs,
+    val showSuggestions: Boolean = true,
+    val autoCapitalize: Boolean = true,
+    val doubleSpacePeriod: Boolean = true,
+
+    val keepHistory: Boolean = true,
+    val clipboardHistory: Boolean = true,
+    val historyLimit: Int = 80,
+
+    val aiEnabled: Boolean = true,
+    val aiEngine: AiEngineChoice = AiEngineChoice.Heuristic,
+    val voiceEnabled: Boolean = true,
+    val voiceEngine: VoiceEngineChoice = VoiceEngineChoice.System,
+)
