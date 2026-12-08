@@ -1,5 +1,6 @@
 package dev.nullboard.keyboard.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import dev.nullboard.keyboard.data.settings.AccentColor
 import dev.nullboard.keyboard.data.settings.KeyShape
 import dev.nullboard.keyboard.data.settings.KeyboardFont
+import dev.nullboard.keyboard.data.settings.KeyboardSettings
 import dev.nullboard.keyboard.data.settings.KeyboardTheme
 
 data class NullboardColors(
@@ -43,10 +45,10 @@ fun nullboardColors(theme: KeyboardTheme, accent: AccentColor): NullboardColors 
             keyPressed = Color(0xFF2C2C2C),
             keyText = Color(0xFFF2F2F2),
             specialKey = Color(0xFF141414),
-            specialKeyText = Color(0xFFBDBDBD),
+            specialKeyText = Color(0xFFE0E0E0),
             accent = accentColor,
             border = Color(0xFF2A2A2A),
-            mutedText = Color(0xFF8A8A8A),
+            mutedText = Color(0xFF9E9E9E),
         )
 
         KeyboardTheme.MonoLight -> NullboardColors(
@@ -56,10 +58,10 @@ fun nullboardColors(theme: KeyboardTheme, accent: AccentColor): NullboardColors 
             keyPressed = Color(0xFFDCDCDC),
             keyText = Color(0xFF0B0B0B),
             specialKey = Color(0xFFE3E3E3),
-            specialKeyText = Color(0xFF555555),
+            specialKeyText = Color(0xFF3D3D3D),
             accent = accentColor,
             border = Color(0xFFD2D2D2),
-            mutedText = Color(0xFF777777),
+            mutedText = Color(0xFF626262),
         )
 
         KeyboardTheme.Paper -> NullboardColors(
@@ -69,10 +71,10 @@ fun nullboardColors(theme: KeyboardTheme, accent: AccentColor): NullboardColors 
             keyPressed = Color(0xFFE8E1D5),
             keyText = Color(0xFF1B1916),
             specialKey = Color(0xFFEDE6DA),
-            specialKeyText = Color(0xFF6B6255),
+            specialKeyText = Color(0xFF514A3F),
             accent = accentColor,
             border = Color(0xFFDED5C6),
-            mutedText = Color(0xFF837A6B),
+            mutedText = Color(0xFF6E6557),
         )
 
         KeyboardTheme.Contrast -> NullboardColors(
@@ -94,10 +96,19 @@ val LocalNullboardColors = staticCompositionLocalOf {
     nullboardColors(KeyboardTheme.MonoDark, AccentColor.NothingRed)
 }
 
+/** Resolves the manual theme or follows the system dark mode. */
+@Composable
+fun effectiveKeyboardTheme(settings: KeyboardSettings): KeyboardTheme =
+    if (settings.followSystemTheme) {
+        if (isSystemInDarkTheme()) KeyboardTheme.MonoDark else KeyboardTheme.MonoLight
+    } else {
+        settings.theme
+    }
+
 fun keyShape(shape: KeyShape): Shape = when (shape) {
-    KeyShape.Squircle -> RoundedCornerShape(14.dp)
+    KeyShape.Squircle -> RoundedCornerShape(10.dp)
     KeyShape.Rounded -> RoundedCornerShape(percent = 50)
-    KeyShape.Square -> RoundedCornerShape(6.dp)
+    KeyShape.Square -> RoundedCornerShape(4.dp)
 }
 
 fun keyboardFontFamily(font: KeyboardFont): FontFamily = when (font) {

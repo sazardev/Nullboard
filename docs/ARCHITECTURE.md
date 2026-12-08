@@ -26,7 +26,11 @@
 │ Repository  │ │ Repository  │ │ LocalAiEngine        │
 │ (prefs)     │ │ (prefs)     │ │ SpeechInput          │
 └─────────────┘ └─────────────┘ │ GifProvider          │
-                                └──────────────────────┘
+┌─────────────┐                 └──────────────────────┘
+│ UserDict    │
+│ Repository  │
+│ (prefs)     │
+└─────────────┘
 ```
 
 Regla de oro: **la UI nunca toca `InputConnection`**. Toda edición de texto pasa
@@ -45,7 +49,12 @@ historial.
 | `ui.theme` | Tokens, paletas y tema Material | `NullboardTheme`, `NullboardColors` |
 | `data.settings` | Modelo y persistencia de ajustes | `KeyboardSettings`, `SettingsRepository` |
 | `data.history` | Historial local | `HistoryRepository`, `HistoryEntry` |
+| `data.dictionary` | Diccionario aprendido en el dispositivo | `UserDictionaryRepository`, `LearnedWord`, `LearnedWords` |
+| `data.learning` | Modelo estadístico de contexto | `NgramModel`, `NgramRepository`, `NgramEntry` |
+| `data.security` | Cifrado local de datos en reposo | `LocalVault` |
 | `data.clipboard` | Lectura/escritura del portapapeles | `ClipboardReader` |
+| `language` | Vocabulario, composición CJK y diccionarios | `LanguageWords`, `HangulComposer`, `PinyinDictionary`, `KanaDictionary`, `PrefixLookup` |
+| `handwriting` | Reconocimiento de trazos offline | `InkRecognizer`, `InkTemplateRepository`, `InkTemplate`, `InkStroke` |
 | `ai` | Motor de sugerencias/reescritura | `LocalAiEngine`, `HeuristicAiEngine`, `LlamaCppEngine`, `AiEngineRegistry` |
 | `voice` | Dictado | `SpeechInput`, `AndroidSpeechInput`, `WhisperCppSpeechInput` |
 | `gif` | Integración GIF | `GifProvider`, `NoGifProvider` |
@@ -90,11 +99,17 @@ toque en KeyView
           │   └─ refreshSuggestions()
           ├─ Backspace → delete() (repite cada 55 ms tras 420 ms)
           ├─ Enter → performEditorAction() o key event
-          ├─ Space → doble espacio → «. »
+          ├─ Space → autocorrección opcional → doble espacio → «. »
           ├─ Shift → ciclo ⇧ → ⇪ → off
           ├─ ?123 / =< / ABC / ☺ → cambio de página
           └─ 🎤 → toggleVoice()
 ```
+
+Deslizar: el contenedor observa el gesto en la pasada `Initial`, consume los
+movimientos tras el umbral táctil y dibuja la estela; al soltar pasa la secuencia
+de teclas visitadas a `SwipeDecoder`, que puntúa los candidatos del idioma. El
+carácter inicial ya se había escrito al pulsar, así que `beginSwipe/finishSwipe`
+lo borran antes de insertar la palabra decodificada.
 
 Las teclas se dibujan desde estado Compose (`mutableStateOf` dentro del
 controlador), de modo que cualquier cambio se recompone sin hablar con el
@@ -109,10 +124,12 @@ servicio.
   `aiMenuVisible`, `clipboardText`, `listening`, `voicePartial`, `message`.
 - El estado persistente nunca se duplica: se lee del repositorio.
 - `HistoryRepository.entries` es `StateFlow<List<HistoryEntry>>`.
+- `UserDictionaryRepository.entries` es `StateFlow<List<LearnedWord>>`, ordenado
+  por frecuencia; el motor heurístico lo lee mediante un lambda.
 
 ## 6. Persistencia
 
-Dos ficheros de `SharedPreferences` privadas (`MODE_PRIVATE`):
+Cinco ficheros de `SharedPreferences` privadas (`MODE_PRIVATE`):
 
 **`nullboard_settings`** (una clave por ajuste; enums por `name`, con fallback al
 valor por defecto si el nombre ya no existe). Los valores por defecto viven en
@@ -122,8 +139,27 @@ valor por defecto si el nombre ya no existe). Los valores por defecto viven en
 `{id, text, kind, timestamp}` con `kind ∈ {Typed, Clipboard, Emoji}`. Se limita
 al `historyLimit` del usuario y se deduplica por texto + tipo.
 
+**`nullboard_dictionary`** (`entries`): array JSON de `{word, count}` en
+minúsculas, ordenado por frecuencia y limitado por `dictionaryLimit`. Se alimenta
+al separar palabras y al aceptar una sugerencia; no aprende en campos sensibles.
+
+Los vocabularios por idioma y el diccionario pinyin → hanzi son datos estáticos
+del APK (`language`), no se descargan ni se envían a ningún sitio.
+
+**`nullboard_handwriting`** (`templates`): array JSON de plantillas
+`{label, strokes: [[x,y,x,y,…], …]}` con coordenadas normalizadas. Solo se
+escribe cuando el usuario enseña un carácter desde el pad.
+
+**`nullboard_ngrams`** (`entries`): array JSON de `{tokens: [...], count}` con
+unigramas, bigramas y trigramas, ordenado por frecuencia y limitado a 3000
+patrones. Se borra desde ajustes y nunca sale del dispositivo.
+
 Todo se escribe con `apply()` (asíncrono) y se lee de forma síncrona al arrancar,
 porque el IME necesita su configuración en el primer frame.
+
+Los cuatro almacenes de datos aprendidos se envuelven con `LocalVault`
+(AES-GCM/Keystore) al escribir y se abren al leer; los valores antiguos en texto
+plano se siguen leyendo y se migran en la siguiente escritura.
 
 ## 7. Puntos de extensión
 
@@ -136,13 +172,16 @@ interface LocalAiEngine {
     val isAvailable: Boolean
     fun suggestions(textBeforeCursor: String, limit: Int = 3): List<String>
     fun rewrite(text: String, action: RewriteAction): String
+    fun isKnownWord(word: String): Boolean = false
+    fun correction(word: String): String? = null
+    fun swipeCandidates(): List<String> = emptyList()
 }
 ```
 
-`AiEngineRegistry.resolve(choice)` devuelve siempre un motor usable: si el
-elegido no está disponible (por ejemplo Llama.cpp), cae en el heurístico. Para
-integrar un modelo real: implementa la interfaz, registra la instancia en
-`NullboardApp.aiEngines` y añade la opción al enum `AiEngineChoice`.
+`AiEngineRegistry.resolve(choice, language)` mantiene un motor heurístico por
+idioma (cada uno con su vocabulario indexado) y cae al de español si falta.
+`extraCandidates` permite que los motores japonés y chino devuelvan kanji o
+hanzi para un prefijo kana/pinyin sin romper el filtrado por prefijo de los demás.
 
 ### 7.2 Voz
 
@@ -173,7 +212,7 @@ interface GifProvider {
 }
 ```
 
-v0.1 incluye solo `NoGifProvider`. Un proveedor online implicaría añadir
+v0.2 incluye solo `NoGifProvider`. Un proveedor online implicaría añadir
 `INTERNET` y una decisión explícita del usuario; uno local podría leer un pack de
 stickers de `assets`.
 
@@ -181,8 +220,20 @@ stickers de `assets`.
 
 - Todo el trabajo del IME ocurre en el hilo principal (requisito de
   `InputConnection`, `SpeechRecognizer` y `Vibrator`).
-- No hay red ni E/S pesada: el historial JSON es pequeño y los ajustes caben en
-  memoria.
+- El vocabulario del motor heurístico se indexa por letra inicial al construirse:
+  cada pulsación solo recorre el grupo de esa letra.
+- `KeyboardController` memoriza las sugerencias por prefijo para no recalcularlas
+  en cada evento de selección.
+- El diccionario aprendido se guarda ya ordenado por frecuencia, así que sugerir
+  no requiere ordenar en cada tecla.
+- La predicción de siguiente palabra solo se calcula en límites de palabra y su
+  caché incluye la palabra anterior, no solo el prefijo.
+- Los n-gramas se consultan en el mismo límite de palabra y con el contexto más
+  largo disponible (trigrama → bigrama), sin recorrer todo el modelo más de una vez.
+- El gesto se decodifica una sola vez al soltar, reutilizando los candidatos ya
+  ordenados del motor del idioma.
+- No hay red ni E/S pesada: el historial y el diccionario JSON son pequeños y los
+  ajustes caben en memoria.
 - `ToneGenerator` se cachea por volumen y se libera en `onDestroy`.
 - La ventana del IME mide lo que mide el contenido: evita medir pantalla completa
   y trabajo de composición innecesario.
@@ -205,7 +256,10 @@ eliminado: si hace falta, usa `kotlin { compilerOptions { … } }`.
 
 ## 10. Testing y depuración
 
-- `gradle test`: pruebas unitarias de lógica pura (motor heurístico).
+- `gradle test`: pruebas unitarias de lógica pura (motor heurístico, reglas del
+  diccionario aprendido, distancia de edición, decodificador de gestos,
+  composición de hangul, pinyin, kana → kanji, vocabularios y reconocedor de
+  trazos).
 - `DebugInputActivity` (solo `src/debug`): campo de texto para ejercitar el IME
   desde adb sin otra app.
 - Checklist manual:
@@ -220,8 +274,20 @@ eliminado: si hace falta, usa `kotlin { compilerOptions { … } }`.
 ## 11. Limitaciones conocidas
 
 - GIF sin proveedor; IA y voz con motores reales pendientes.
-- Sin autocorrección ni diccionario de usuario; las sugerencias son de prefijo.
-- Los emojis recientes se conservan solo durante la sesión del IME.
+- Sin predicción neuronal: la siguiente palabra se predice con bigramas del
+  historial e integrados; la autocorrección y el gesto usan heurísticas.
+- CJK básico: japonés con diccionario kana → kanji (sin análisis morfológico),
+  chino con diccionario pinyin integrado (sin tonos ni frases completas) y
+  coreano limitado a la composición estándar de hangul.
+- Sin reconocimiento automático de escritura a mano: el pad usa plantillas que el
+  usuario enseña (`InkRecognizer`), porque un modelo kanji/hanzi TFLite no está
+  empaquetado y no hay API offline de Android para ello.
+- El teclado flotante se arrastra solo en horizontal.
+- La verificación en emulador de los modos de teclado, gestos, idiomas y campos
+  sensibles está pendiente (no había dispositivo conectado al implementarlos).
+- Emojis recientes y plantillas de escritura se guardan cifrados en preferencias privadas.
 - La interfaz está en español; la i18n por recursos está pendiente.
-- El historial no está cifrado (vive en prefs privadas del proceso).
+- Los datos aprendidos están cifrados en reposo, pero la clave vive en el
+  Keystore del mismo dispositivo: protege ante extracción de ficheros, no ante un
+  dispositivo desbloqueado y comprometido.
 - Sin tests instrumentados del IME en CI.

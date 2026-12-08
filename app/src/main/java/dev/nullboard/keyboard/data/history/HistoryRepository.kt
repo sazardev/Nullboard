@@ -2,6 +2,7 @@ package dev.nullboard.keyboard.data.history
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nullboard.keyboard.data.security.LocalVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,8 +18,23 @@ class HistoryRepository(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    private val vault = LocalVault()
+
     private val _entries = MutableStateFlow(load())
     val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
+
+    private val _emojiRecents = MutableStateFlow(loadEmojiRecents())
+    val emojiRecents: StateFlow<List<String>> = _emojiRecents.asStateFlow()
+
+    fun rememberEmoji(emoji: String) {
+        val next = (listOf(emoji) + _emojiRecents.value.filterNot { it == emoji })
+            .take(MAX_EMOJI_RECENTS)
+        if (next == _emojiRecents.value) return
+        _emojiRecents.value = next
+        prefs.edit()
+            .putString(KEY_EMOJI_RECENTS, vault.seal(JSONArray(next).toString()))
+            .apply()
+    }
 
     fun add(text: String, kind: HistoryKind, limit: Int) {
         val clean = text.trim()
@@ -45,11 +61,12 @@ class HistoryRepository(context: Context) {
 
     fun clear() {
         _entries.value = emptyList()
+        _emojiRecents.value = emptyList()
         prefs.edit().clear().apply()
     }
 
     private fun load(): List<HistoryEntry> {
-        val raw = prefs.getString(KEY_ENTRIES, null) ?: return emptyList()
+        val raw = prefs.getString(KEY_ENTRIES, null)?.let(vault::open) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             buildList {
@@ -70,6 +87,14 @@ class HistoryRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    private fun loadEmojiRecents(): List<String> {
+        val raw = prefs.getString(KEY_EMOJI_RECENTS, null)?.let(vault::open) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList { for (i in 0 until array.length()) add(array.getString(i)) }
+        }.getOrDefault(emptyList())
+    }
+
     private fun persist(entries: List<HistoryEntry>) {
         val array = JSONArray()
         entries.forEach { entry ->
@@ -82,11 +107,13 @@ class HistoryRepository(context: Context) {
                 },
             )
         }
-        prefs.edit().putString(KEY_ENTRIES, array.toString()).apply()
+        prefs.edit().putString(KEY_ENTRIES, vault.seal(array.toString())).apply()
     }
 
     private companion object {
         const val PREFS_NAME = "nullboard_history"
         const val KEY_ENTRIES = "entries"
+        const val KEY_EMOJI_RECENTS = "emoji_recents"
+        const val MAX_EMOJI_RECENTS = 24
     }
 }

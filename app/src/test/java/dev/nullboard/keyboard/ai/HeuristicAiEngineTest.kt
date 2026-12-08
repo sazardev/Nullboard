@@ -2,6 +2,7 @@ package dev.nullboard.keyboard.ai
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,14 +29,94 @@ class HeuristicAiEngineTest {
     }
 
     @Test
-    fun `returns nothing without a current word`() {
-        assertTrue(engine.suggestions("hola ", limit = 5).isEmpty())
+    fun `returns nothing without context`() {
         assertTrue(engine.suggestions("", limit = 5).isEmpty())
+        assertTrue(engine.suggestions("123 ", limit = 5).isEmpty())
+    }
+
+    @Test
+    fun `predicts the next word from history`() {
+        assertEquals("mundo", engine.suggestions("hola ", limit = 5).first())
+    }
+
+    @Test
+    fun `prefers locally learned context over history`() {
+        val learningEngine = HeuristicAiEngine(
+            vocabulary = emptyList(),
+            history = { listOf("hola mundo") },
+            nextWords = { context ->
+                if (context == listOf("hola")) listOf("amigo", "mundo") else emptyList()
+            },
+        )
+
+        assertEquals(listOf("amigo", "mundo"), learningEngine.suggestions("hola ", limit = 2))
+    }
+
+    @Test
+    fun `boosts the predicted word among prefix matches`() {
+        val contextual = HeuristicAiEngine(
+            vocabulary = listOf("cama", "calle", "casa"),
+            history = { emptyList() },
+            nextWords = { context ->
+                if (context == listOf("mi")) listOf("casa") else emptyList()
+            },
+        )
+
+        assertEquals("casa", contextual.suggestions("mi ca", limit = 3).first())
+    }
+
+    @Test
+    fun `corrects a one-edit typo to a known word`() {
+        assertEquals("hola", engine.correction("hla"))
+        assertEquals("hola", engine.correction("hoal"))
+        assertNull(engine.correction("xyz"))
+    }
+
+    @Test
+    fun `uses context to choose between equal corrections`() {
+        val contextual = HeuristicAiEngine(
+            vocabulary = listOf("cosa", "casa"),
+            history = { emptyList() },
+            nextWords = { context ->
+                if (context == listOf("mi")) listOf("casa") else emptyList()
+            },
+        )
+
+        assertEquals("casa", contextual.correction("csa", listOf("mi")))
+    }
+
+    @Test
+    fun `knows vocabulary, learned and history words`() {
+        assertTrue(engine.isKnownWord("hola"))
+        assertTrue(engine.isKnownWord("HOLA"))
+        assertTrue(engine.isKnownWord("horno"))
+        assertFalse(engine.isKnownWord("zzzz"))
     }
 
     @Test
     fun `does not suggest the exact prefix back`() {
         assertFalse(engine.suggestions("mundo", limit = 5).contains("mundo"))
+    }
+
+    @Test
+    fun `suggests learned words before history and vocabulary`() {
+        val learningEngine = HeuristicAiEngine(
+            vocabulary = listOf("hola", "holanda"),
+            history = { listOf("horno") },
+            learned = { listOf("hospital", "hongo") },
+        )
+
+        assertEquals(
+            listOf("hospital", "hongo", "horno", "hola", "holanda"),
+            learningEngine.suggestions("ho", limit = 5),
+        )
+    }
+
+    @Test
+    fun `ignores empty vocabulary entries`() {
+        val engine = HeuristicAiEngine(vocabulary = listOf("", "hola"), history = { emptyList() })
+
+        assertEquals(listOf("hola"), engine.suggestions("ho", limit = 5))
     }
 
     @Test

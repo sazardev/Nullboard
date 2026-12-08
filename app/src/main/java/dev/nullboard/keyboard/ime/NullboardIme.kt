@@ -14,6 +14,7 @@ import dev.nullboard.keyboard.NullboardApp
 import dev.nullboard.keyboard.sound.FeedbackController
 import dev.nullboard.keyboard.ui.keyboard.KeyboardRoot
 import dev.nullboard.keyboard.ui.theme.NullboardTheme
+import dev.nullboard.keyboard.ui.theme.effectiveKeyboardTheme
 
 class NullboardIme : InputMethodService() {
 
@@ -32,6 +33,9 @@ class NullboardIme : InputMethodService() {
             context = this,
             settingsRepository = app.settingsRepository,
             historyRepository = app.historyRepository,
+            userDictionaryRepository = app.userDictionaryRepository,
+            inkTemplateRepository = app.inkTemplateRepository,
+            ngramRepository = app.ngramRepository,
             aiEngines = app.aiEngines,
             feedback = feedback,
         )
@@ -55,7 +59,7 @@ class NullboardIme : InputMethodService() {
             setViewTreeSavedStateRegistryOwner(owners)
             setContent {
                 val settings by app.settingsRepository.settings.collectAsState()
-                NullboardTheme(theme = settings.theme, accent = settings.accent) {
+                NullboardTheme(theme = effectiveKeyboardTheme(settings), accent = settings.accent) {
                     // Keep the root wrapping its content: the IME window sizes
                     // itself to this view, so filling the screen would push the
                     // keyboard to the top of the display.

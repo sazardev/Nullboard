@@ -48,7 +48,8 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
    tocan `InputConnection` directamente; el servicio solo gestiona el ciclo de
    vida.
 3. **Una sola fuente de verdad**: ajustes en `SettingsRepository`, historial en
-   `HistoryRepository`. Nada de estado duplicado en paralelo.
+   `HistoryRepository`, palabras aprendidas en `UserDictionaryRepository`. Nada
+   de estado duplicado en paralelo.
 4. **Motores detrás de interfaces**: IA (`LocalAiEngine`), voz (`SpeechInput`) y
    GIF (`GifProvider`). La UI no conoce implementaciones concretas.
 5. **Tema por tokens**: usa `LocalNullboardColors` / `nullboardColors()`. No
@@ -65,9 +66,11 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 app/src/main/java/dev/nullboard/keyboard/
 ├── NullboardApp.kt          Application + repositorios
 ├── ai/                      LocalAiEngine, heurístico, stub llama.cpp
-├── data/                    settings, history, clipboard (local)
+├── data/                    settings, history, dictionary, learning, clipboard (local)
 ├── gif/                     GifProvider (punto de extensión)
+├── handwriting/             reconocimiento de trazos por plantillas
 ├── ime/                     servicio, controlador, owners de Compose
+├── language/                vocabulario, hangul, pinyin → hanzi y kana → kanji
 ├── sound/                   sonido + háptica
 ├── ui/                      keyboard, emoji, settings, components, theme
 └── voice/                   SpeechInput, sistema, stub whisper.cpp
@@ -79,7 +82,7 @@ docs/                        SPEC, DESIGN, ARCHITECTURE, imágenes
 ## Convenciones
 
 - Kotlin estilo oficial, 4 espacios, comas finales, paquetes por feature.
-- La UI de la app está en español en v0.1; la i18n por recursos está pendiente.
+- La UI de la app está en español en v0.2; la i18n por recursos está pendiente.
 - Comenta el *por qué*, no el *qué*.
 - Los tests unitarios cubren lógica pura (motores, transformaciones). Todo
   cambio de comportamiento debe mantener `gradle test` en verde.

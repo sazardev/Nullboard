@@ -3,21 +3,29 @@ package dev.nullboard.keyboard.ime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.nullboard.keyboard.ai.AiEngineRegistry
+import dev.nullboard.keyboard.ai.LocalAiEngine
 import dev.nullboard.keyboard.ai.RewriteAction
 import dev.nullboard.keyboard.data.clipboard.ClipboardReader
+import dev.nullboard.keyboard.data.dictionary.UserDictionaryRepository
 import dev.nullboard.keyboard.data.history.HistoryKind
 import dev.nullboard.keyboard.data.history.HistoryRepository
+import dev.nullboard.keyboard.data.learning.NgramModel
+import dev.nullboard.keyboard.data.learning.NgramRepository
 import dev.nullboard.keyboard.data.settings.KeyboardSettings
+import dev.nullboard.keyboard.data.settings.InputLanguage
 import dev.nullboard.keyboard.data.settings.SettingsRepository
 import dev.nullboard.keyboard.data.settings.VoiceEngineChoice
+import dev.nullboard.keyboard.handwriting.InkStroke
+import dev.nullboard.keyboard.handwriting.InkTemplateRepository
+import dev.nullboard.keyboard.language.HangulComposer
 import dev.nullboard.keyboard.sound.FeedbackController
 import dev.nullboard.keyboard.ui.keyboard.KeyDef
 import dev.nullboard.keyboard.ui.keyboard.KeyType
@@ -35,6 +43,9 @@ class KeyboardController(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val historyRepository: HistoryRepository,
+    private val userDictionaryRepository: UserDictionaryRepository,
+    private val inkTemplateRepository: InkTemplateRepository,
+    private val ngramRepository: NgramRepository,
     private val aiEngines: AiEngineRegistry,
     private val feedback: FeedbackController,
 ) {
@@ -68,35 +79,78 @@ class KeyboardController(
         private set
     var listening by mutableStateOf(false)
         private set
+    var handwritingVisible by mutableStateOf(false)
+        private set
     var voicePartial by mutableStateOf("")
         private set
     var message by mutableStateOf<String?>(null)
         private set
 
-    val emojiRecents = mutableStateListOf<String>()
+    val emojiRecents = historyRepository.emojiRecents
 
     val historyEntries = historyRepository.entries
+
+    val inkTemplateEntries = inkTemplateRepository.templates
 
     private var speechInput: SpeechInput? = null
     private var lastSpaceTap = 0L
     private var lastCommitted = ""
+    private var suggestionCachePrefix: String? = null
+    private var suggestionCache: List<String> = emptyList()
+    private var lastCommitAt = 0L
+    private var swipeUndo = 0
+    private var swipeCapitalize = false
+    private val hangulJamos = mutableListOf<Char>()
+    private var compositionLength = 0
+    private var compositionText = ""
+    private val recentWords = ArrayDeque<String>()
+    private var lastCorrection: Correction? = null
+
+    private data class Correction(val original: String, val corrected: String, val at: Long)
+
+    /** Password fields and editors that opt out of personalized learning. */
+    private val sensitiveField: Boolean
+        get() {
+            val info = editorInfo ?: return false
+            if (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
+            val inputType = info.inputType
+            if (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return true
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            return when (inputType and InputType.TYPE_MASK_CLASS) {
+                InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+
+                InputType.TYPE_CLASS_NUMBER ->
+                    variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+
+                else -> false
+            }
+        }
 
     fun attach(connection: InputConnection?, info: EditorInfo?) {
         inputConnection = connection
         editorInfo = info
+        suggestionCachePrefix = null
+        suggestionCache = emptyList()
         updateShiftFromContext()
         refreshSuggestions()
     }
 
     fun detach() {
         stopVoice()
+        finishComposition()
+        recentWords.clear()
         inputConnection = null
         editorInfo = null
         suggestions = emptyList()
         variantKey = null
         historyVisible = false
         aiMenuVisible = false
+        handwritingVisible = false
         clipboardText = null
+        suggestionCachePrefix = null
+        suggestionCache = emptyList()
     }
 
     fun release() {
@@ -111,8 +165,28 @@ class KeyboardController(
     fun onKey(key: KeyDef) {
         feedback.keyPress(settingsRepository.current)
         variantKey = null
+        if (key.type != KeyType.Backspace) lastCorrection = null
+        // Any key except shift/backspace closes an in-progress Hangul syllable.
+        if (key.type != KeyType.Shift && key.type != KeyType.Backspace) {
+            val continuesHangul = key.type == KeyType.Character &&
+                settingsRepository.current.inputLanguage == InputLanguage.Korean &&
+                key.output.length == 1 &&
+                HangulComposer.isJamo(key.output[0])
+            if (!continuesHangul) finishComposition()
+        }
         when (key.type) {
-            KeyType.Character -> typeCharacter(key.output)
+            KeyType.Character -> {
+                val output = if (shiftActive) key.shiftOutput ?: key.output else key.output
+                val koreanJamo = settingsRepository.current.inputLanguage == InputLanguage.Korean &&
+                    output.length == 1 &&
+                    HangulComposer.isJamo(output[0])
+                if (koreanJamo) {
+                    typeHangul(output[0])
+                } else {
+                    typeCharacter(output)
+                }
+            }
+
             KeyType.Shift -> cycleShift()
             KeyType.Backspace -> delete()
             KeyType.Enter -> enter()
@@ -123,14 +197,16 @@ class KeyboardController(
             KeyType.Emoji -> page = SymbolPage.Emoji
             KeyType.Voice -> toggleVoice()
             KeyType.Comma -> {
+                autoCorrect()
                 rememberWord()
-                commitRaw(",")
+                commitRaw(key.output)
                 updateShiftFromContext()
             }
 
             KeyType.Period -> {
+                autoCorrect()
                 rememberWord()
-                commitRaw(".")
+                commitRaw(key.output)
                 updateShiftFromContext()
             }
 
@@ -150,6 +226,7 @@ class KeyboardController(
 
     fun chooseVariant(variant: String) {
         variantKey = null
+        finishComposition()
         typeCharacter(variant)
     }
 
@@ -168,7 +245,12 @@ class KeyboardController(
         val ic = inputConnection ?: return
         val prefix = currentPrefix()
         if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
-        commitRaw("$word ")
+        val display = if (shiftActive) word.replaceFirstChar { it.titlecase() } else word
+        commitRaw("$display${wordSeparator()}")
+        val s = settingsRepository.current
+        if (s.learnWords && !sensitiveField && !s.incognito) {
+            userDictionaryRepository.learn(display, s.dictionaryLimit)
+        }
         updateShiftFromContext()
     }
 
@@ -177,13 +259,41 @@ class KeyboardController(
         updateShiftFromContext()
     }
 
+    /** Called once a drag is recognized as a swipe; remembers what to undo. */
+    fun beginSwipe() {
+        val recent = System.currentTimeMillis() - lastCommitAt < 500
+        swipeUndo = if (recent && lastCommitted.length == 1 && lastCommitted[0].isLetter()) 1 else 0
+        swipeCapitalize = recent && lastCommitted.firstOrNull()?.isUpperCase() == true
+    }
+
+    fun finishSwipe(word: String) {
+        val ic = inputConnection ?: return
+        if (swipeUndo > 0) ic.deleteSurroundingText(swipeUndo, 0)
+        val display = if (swipeCapitalize) word.replaceFirstChar { it.titlecase() } else word
+        swipeUndo = 0
+        swipeCapitalize = false
+        commitRaw("$display${wordSeparator()}")
+        val s = settingsRepository.current
+        if (s.learnWords && !sensitiveField && !s.incognito) {
+            userDictionaryRepository.learn(display, s.dictionaryLimit)
+        }
+        updateShiftFromContext()
+    }
+
+    fun cancelSwipe() {
+        swipeUndo = 0
+        swipeCapitalize = false
+    }
+
+    fun swipeCandidates(): List<String> = engine().swipeCandidates()
+
     fun commitEmoji(emoji: String) {
-        if (emojiRecents.contains(emoji)) emojiRecents.remove(emoji)
-        emojiRecents.add(0, emoji)
-        if (emojiRecents.size > 24) emojiRecents.removeAt(emojiRecents.lastIndex)
         commitRaw(emoji)
         val s = settingsRepository.current
-        if (s.keepHistory) historyRepository.add(emoji, HistoryKind.Emoji, s.historyLimit)
+        if (!sensitiveField && !s.incognito) historyRepository.rememberEmoji(emoji)
+        if (s.keepHistory && !sensitiveField && !s.incognito) {
+            historyRepository.add(emoji, HistoryKind.Emoji, s.historyLimit)
+        }
         updateShiftFromContext()
     }
 
@@ -191,7 +301,11 @@ class KeyboardController(
         historyVisible = !historyVisible
         aiMenuVisible = false
         variantKey = null
-        clipboardText = if (historyVisible) ClipboardReader.read(context) else null
+        clipboardText = if (historyVisible && settingsRepository.current.clipboardHistory) {
+            ClipboardReader.read(context)
+        } else {
+            null
+        }
     }
 
     fun insertHistory(text: String) {
@@ -212,7 +326,9 @@ class KeyboardController(
         }
         commitRaw(text)
         val s = settingsRepository.current
-        if (s.keepHistory) historyRepository.add(text, HistoryKind.Clipboard, s.historyLimit)
+        if (s.clipboardHistory && s.keepHistory && !sensitiveField && !s.incognito) {
+            historyRepository.add(text, HistoryKind.Clipboard, s.historyLimit)
+        }
         historyVisible = false
         updateShiftFromContext()
     }
@@ -226,6 +342,16 @@ class KeyboardController(
     fun closeAiMenu() {
         aiMenuVisible = false
     }
+
+    fun toggleHandwriting() {
+        handwritingVisible = !handwritingVisible
+        historyVisible = false
+        aiMenuVisible = false
+        variantKey = null
+    }
+
+    fun learnInk(label: String, strokes: List<InkStroke>) =
+        inkTemplateRepository.learn(label, strokes)
 
     fun applyRewrite(action: RewriteAction) {
         aiMenuVisible = false
@@ -245,7 +371,7 @@ class KeyboardController(
         val leading = segment.takeWhile { it.isWhitespace() }
         val core = segment.trim()
         if (core.isEmpty()) return
-        val engine = aiEngines.resolve(s.aiEngine)
+        val engine = engine()
         val rewritten = leading + engine.rewrite(core, action)
         ic.deleteSurroundingText(segment.length, 0)
         ic.commitText(rewritten, 1)
@@ -310,6 +436,45 @@ class KeyboardController(
         updateShiftFromContext()
     }
 
+    /** Feeds one jamo into the current Hangul syllable and repaints it. */
+    private fun typeHangul(jamo: Char) {
+        if (!compositionMatchesCursor()) finishComposition()
+        hangulJamos.add(jamo)
+        replaceComposition(HangulComposer.compose(hangulJamos))
+        if (!capsLock) shiftOn = false
+        updateShiftFromContext()
+    }
+
+    private fun replaceComposition(text: String) {
+        val ic = inputConnection ?: return
+        if (compositionLength > 0) ic.deleteSurroundingText(compositionLength, 0)
+        if (text.isNotEmpty()) ic.commitText(text, 1)
+        compositionLength = text.length
+        compositionText = text
+        lastCommitted = text
+        lastCommitAt = System.currentTimeMillis()
+        refreshSuggestions()
+    }
+
+    private fun finishComposition() {
+        hangulJamos.clear()
+        compositionLength = 0
+        compositionText = ""
+    }
+
+    /**
+     * True when the text just before the cursor is still the syllable we are
+     * composing. False means the user moved the cursor (or the editor changed
+     * the text) and continuing would delete the wrong characters.
+     */
+    private fun compositionMatchesCursor(): Boolean {
+        if (compositionLength == 0) return true
+        val ic = inputConnection ?: return false
+        val before = runCatching { ic.getTextBeforeCursor(compositionLength, 0)?.toString() }
+            .getOrNull()
+        return before == compositionText
+    }
+
     private fun cycleShift() {
         when {
             capsLock -> {
@@ -329,6 +494,7 @@ class KeyboardController(
             inputConnection?.deleteSurroundingText(1, 0)
             commitRaw(". ")
         } else {
+            autoCorrect()
             rememberWord()
             commitRaw(" ")
         }
@@ -337,6 +503,7 @@ class KeyboardController(
     }
 
     private fun enter() {
+        autoCorrect()
         rememberWord()
         val ic = inputConnection ?: return
         val action = editorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
@@ -351,6 +518,25 @@ class KeyboardController(
 
     private fun delete() {
         val ic = inputConnection ?: return
+        if (compositionLength > 0 && !compositionMatchesCursor()) finishComposition()
+        if (compositionLength > 0) {
+            if (hangulJamos.isNotEmpty()) hangulJamos.removeAt(hangulJamos.lastIndex)
+            val text = HangulComposer.compose(hangulJamos)
+            ic.deleteSurroundingText(compositionLength, 0)
+            if (text.isNotEmpty()) ic.commitText(text, 1)
+            compositionLength = text.length
+            compositionText = text
+            lastCommitted = text
+            refreshSuggestions()
+            return
+        }
+        val pending = lastCorrection
+        if (pending != null &&
+            System.currentTimeMillis() - pending.at < UNDO_WINDOW_MS &&
+            undoCorrection(ic, pending)
+        ) {
+            return
+        }
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
             ic.commitText("", 1)
@@ -371,8 +557,38 @@ class KeyboardController(
         refreshSuggestions()
     }
 
-    private fun moveCursor(direction: Int) {
+    /** Restores the word replaced by autocorrection, if it is still right there. */
+    private fun undoCorrection(ic: InputConnection, pending: Correction): Boolean {
+        val before = textBeforeCursor(pending.corrected.length + 1)
+        val length = when {
+            before.endsWith(pending.corrected + " ") -> pending.corrected.length + 1
+            before.endsWith(pending.corrected) -> pending.corrected.length
+            else -> return false
+        }
+        lastCorrection = null
+        ic.deleteSurroundingText(length, 0)
+        ic.commitText(pending.original, 1)
+        updateShiftFromContext()
+        refreshSuggestions()
+        return true
+    }
+
+    /** Deletes trailing spaces plus one whole word. */
+    fun deleteWord() {
         val ic = inputConnection ?: return
+        finishComposition()
+        val before = textBeforeCursor(64)
+        var index = before.length
+        while (index > 0 && before[index - 1].isWhitespace()) index--
+        while (index > 0 && !before[index - 1].isWhitespace()) index--
+        val count = before.length - index
+        if (count == 0) return
+        ic.deleteSurroundingText(count, 0)
+        updateShiftFromContext()
+        refreshSuggestions()
+    }
+
+    fun moveCursor(direction: Int) {        val ic = inputConnection ?: return
         val keyCode = if (direction < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
@@ -380,16 +596,23 @@ class KeyboardController(
 
     private fun rememberWord() {
         val s = settingsRepository.current
-        if (!s.keepHistory) return
+        if (sensitiveField || s.incognito) return
         val before = textBeforeCursor(80)
         val word = before.takeLastWhile { it.isLetter() || it == '\'' || it == '-' }
-        if (word.length >= 2) historyRepository.add(word, HistoryKind.Typed, s.historyLimit)
+        if (word.length < 2) return
+        if (s.keepHistory) historyRepository.add(word, HistoryKind.Typed, s.historyLimit)
+        if (s.learnWords) userDictionaryRepository.learn(word, s.dictionaryLimit)
+        if (s.learnContext) {
+            ngramRepository.learn(recentWords.toList(), word)
+            recentWords.addLast(word)
+            while (recentWords.size > NgramModel.MAX_CONTEXT) recentWords.removeFirst()
+        }
     }
 
     private fun updateShiftFromContext() {
         if (capsLock) return
         val s = settingsRepository.current
-        if (!s.autoCapitalize) {
+        if (!s.autoCapitalize || sensitiveField) {
             shiftOn = false
             return
         }
@@ -398,18 +621,79 @@ class KeyboardController(
         shiftOn = last == null || last in ".!?\n"
     }
 
+    /**
+     * Replaces the word under the cursor when it is unknown and another word is
+     * one edit away. Conservative on purpose: never touches known words,
+     * acronyms, words with punctuation, selections or sensitive fields.
+     */
+    private fun autoCorrect() {
+        val s = settingsRepository.current
+        if (!s.autoCorrect || sensitiveField) return
+        val ic = inputConnection ?: return
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return
+        val word = currentPrefix()
+        if (word.length < 3) return
+        if (word.any { !it.isLetter() } || word.all { it.isUpperCase() }) return
+        val engine = engine()
+        if (engine.isKnownWord(word)) return
+        val correction = engine.correction(word, recentWords.toList()) ?: return
+        val display = if (word.first().isUpperCase()) {
+            correction.replaceFirstChar { it.titlecase() }
+        } else {
+            correction
+        }
+        ic.deleteSurroundingText(word.length, 0)
+        commitRaw(display)
+        lastCorrection = Correction(word, display, System.currentTimeMillis())
+    }
+
     private fun refreshSuggestions() {
         val s = settingsRepository.current
-        if (!s.showSuggestions || !s.aiEnabled) {
+        if (!s.showSuggestions || !s.aiEnabled || sensitiveField) {
             suggestions = emptyList()
             return
         }
         val before = textBeforeCursor(64)
-        suggestions = aiEngines.resolve(s.aiEngine).suggestions(before, 3)
+        val prefix = currentWordOf(before)
+        // At a word boundary the prediction depends on the previous word, so
+        // the prefix alone is not a valid cache key.
+        val key = if (prefix.isNotEmpty()) {
+            "w:${s.suggestionCount}:$prefix"
+        } else {
+            val previous = before.trimEnd()
+                .takeLastWhile { it.isLetter() || it == '\'' || it == '-' }
+                .lowercase()
+            "n:${s.suggestionCount}:${s.nextWordPrediction}:$previous"
+        }
+        if (key == suggestionCachePrefix) {
+            suggestions = suggestionCache
+            return
+        }
+        val result = if (prefix.isEmpty() && !s.nextWordPrediction) {
+            emptyList()
+        } else {
+            engine().suggestions(before, s.suggestionCount)
+        }
+        suggestionCachePrefix = key
+        suggestionCache = result
+        suggestions = result
     }
 
-    private fun currentPrefix(): String =
-        textBeforeCursor(64).takeLastWhile { it.isLetter() || it == '\'' || it == '-' }
+    private fun currentPrefix(): String = currentWordOf(textBeforeCursor(64))
+
+    /** Japanese and Chinese do not separate words with spaces. */
+    private fun wordSeparator(): String = when (settingsRepository.current.inputLanguage) {
+        InputLanguage.Japanese, InputLanguage.Chinese -> ""
+        else -> " "
+    }
+
+    private fun engine(): LocalAiEngine = aiEngines.resolve(
+        settingsRepository.current.aiEngine,
+        settingsRepository.current.inputLanguage,
+    )
+
+    private fun currentWordOf(text: String): String =
+        text.takeLastWhile { it.isLetter() || it == '\'' || it == '-' }
 
     private fun textBeforeCursor(max: Int): String =
         runCatching { inputConnection?.getTextBeforeCursor(max, 0)?.toString().orEmpty() }
@@ -419,6 +703,11 @@ class KeyboardController(
         val ic = inputConnection ?: return
         ic.commitText(text, 1)
         lastCommitted = text
+        lastCommitAt = System.currentTimeMillis()
         refreshSuggestions()
+    }
+
+    private companion object {
+        const val UNDO_WINDOW_MS = 5000L
     }
 }

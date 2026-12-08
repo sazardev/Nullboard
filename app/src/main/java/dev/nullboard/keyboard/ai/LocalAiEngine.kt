@@ -20,4 +20,13 @@ interface LocalAiEngine {
     fun suggestions(textBeforeCursor: String, limit: Int = 3): List<String>
 
     fun rewrite(text: String, action: RewriteAction): String
+
+    /** True when [word] already exists in this engine's dictionaries. */
+    fun isKnownWord(word: String): Boolean = false
+
+    /** Best single-edit correction for [word], using [context] when available. */
+    fun correction(word: String, context: List<String> = emptyList()): String? = null
+
+    /** Words this engine can match against a swipe path, best first. */
+    fun swipeCandidates(): List<String> = emptyList()
 }

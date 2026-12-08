@@ -19,24 +19,54 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
 - **Offline puro**: la app no declara el permiso `INTERNET`. Ni texto, ni audio, ni
   métricas salen del dispositivo.
 - **Privado**: sin cuentas, sin anuncios, sin telemetría, sin copias de seguridad.
-  El historial vive en `SharedPreferences` privado y se borra cuando quieras.
+  El historial, el diccionario, el contexto y los trazos se cifran en reposo con
+  una clave del Android Keystore y se borran cuando quieras. Modo incógnito para
+  no guardar nada.
 - **Configurable**: temas, acentos, tipografías, formas y altura de tecla, sonido,
   vibración, layouts, sugerencias, IA y voz.
 - **Open source**: Apache-2.0.
 
-## Funcionalidades (v0.1.0)
+## Funcionalidades (v0.2.0)
 
 - Teclado QWERTY con variantes **QWERTY español, AZERTY, QWERTZ y Dvorak**,
   fila numérica opcional y acentos por pulsación larga.
+- **Modos de teclado**: normal, una mano (izquierda/derecha), flotante
+  (arrastrable y con ancho ajustable) y diseño de tableta (centrado, ancho
+  completo o dividido en dos mitades).
+- **Aprendizaje local**: diccionario privado que aprende tus palabras al escribir
+  y prioriza las sugerencias; límite configurable y borrado desde ajustes.
 - Páginas de símbolos (2), emojis por categorías con recientes, borrado con repetición.
 - Barra de sugerencias offline, historial de escritura/portapapeles y acciones de
   reescritura (capitalizar, mayúsculas, minúsculas, título, limpiar espacios).
+- **Idiomas de entrada**: español, inglés, francés, italiano, japonés (kana +
+  conversión a kanji por diccionario), chino (pinyin → hanzi básico) y coreano
+  (composición de hangul), cada uno con su vocabulario y acentos.
+- **IA local que aprende**: modelo de n-gramas en el dispositivo (palabras,
+  pares y tríos) que mejora la predicción de la siguiente palabra y se puede
+  borrar desde ajustes.
+- **Seguridad local**: datos aprendidos cifrados en reposo (AES-GCM + Android
+  Keystore), modo incógnito, sin aprendizaje en campos sensibles.
+- **Configuración viva**: tema siguiendo al sistema, número de sugerencias,
+  ancho/espaciado/modo del teclado y vista previa.
+- **Escritura a mano**: pad de dibujo con reconocimiento por plantillas que
+  aprende los caracteres que le enseñes, sin modelo ni red.
+- **Detalles de escritura**: emojis recientes persistentes, deshacer la
+  autocorrección con ⌫, cursor moviéndose al arrastrar sobre la barra espaciadora,
+  borrado de palabras arrastrando sobre ⌫ y borrado de entradas del historial con
+  pulsación larga.
+- **Deslizar para escribir**: traza una palabra sobre las letras y se decodifica
+  localmente con estela visual; se puede desactivar.
+- **Autocorrección local** (opcional) y **predicción de la siguiente palabra** a
+  partir de tus frases, sin enviar nada fuera.
 - Dictado por voz con el reconocedor del sistema, forzando el modo offline cuando el
   dispositivo lo soporta.
 - Temas: Mono oscuro, Mono claro, Papel y Alto contraste; 5 acentos; 4 fuentes;
-  3 formas de tecla.
+  3 formas de tecla; altura y espaciado de tecla.
 - Sonido y vibración con volumen/intensidad configurables.
-- Ajustes de privacidad, restablecimiento completo y borrado de historial.
+- **Campos sensibles**: en contraseñas no se guardan palabras, historial ni
+  sugerencias.
+- Ajustes de privacidad, vista previa del teclado, restablecimiento completo y
+  borrado de historial y diccionario.
 
 La interfaz está en español en esta versión; la i18n por recursos está en el roadmap.
 
@@ -67,9 +97,11 @@ Sin `INTERNET`. Sin backups (`allowBackup=false` + reglas de extracción vacías
 ```
 app/src/main/java/dev/nullboard/keyboard/
 ├── ai/          LocalAiEngine, HeuristicAiEngine, LlamaCppEngine (stub), registro
-├── data/        ajustes, historial y portapapeles (todo local)
+├── data/        ajustes, historial, diccionario, contexto y portapapeles (local)
 ├── gif/         GifProvider (punto de extensión)
+├── handwriting/ reconocimiento de trazos por plantillas (offline)
 ├── ime/         NullboardIme, KeyboardController, ImeViewOwners
+├── language/    vocabulario, composición de hangul y pinyin → hanzi
 ├── sound/       sonido + háptica
 ├── ui/          teclado, emojis, ajustes, componentes y tema Nothing
 └── voice/       SpeechInput, AndroidSpeechInput, WhisperCpp (stub)
@@ -111,10 +143,11 @@ class MiModelo : LocalAiEngine {
 
 ## Roadmap
 
+- Conversión real de japonés (kanji) y chino (hanzi con frase completa), y
+  diccionarios ampliables.
 - Motor llama.cpp real y Whisper.cpp embebido (NDK ya disponible en la máquina).
 - Proveedor GIF local y, opcional y explícito, uno online.
-- Más layouts, fuentes, predicción bilingüe y personalización de gestos.
-- Tests instrumentados del IME y capturas en CI.
+- Más layouts y fuentes, personalización de gestos y tests instrumentados del IME.
 
 ## Licencia
 

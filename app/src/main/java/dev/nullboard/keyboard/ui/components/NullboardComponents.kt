@@ -97,8 +97,8 @@ fun SettingsGroup(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.surface, RoundedCornerShape(20.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+            .background(colors.surface, RoundedCornerShape(16.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(vertical = 4.dp),
         content = content,
     )
@@ -219,19 +219,19 @@ fun ChoiceRow(
                     modifier = Modifier
                         .background(
                             color = if (selected) colors.accent else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                         )
                         .border(
                             width = 1.dp,
-                            color = if (selected) colors.accent else colors.border,
-                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) colors.accent else Color.Transparent,
+                            shape = RoundedCornerShape(8.dp),
                         )
                         .clickable { onSelect(index) }
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     Text(
                         text = option,
-                        color = if (selected) selectedText else colors.mutedText,
+                        color = if (selected) selectedText else colors.keyText,
                         fontSize = 13.sp,
                     )
                 }
@@ -269,10 +269,12 @@ fun AccentRow(
                     modifier = Modifier
                         .size(30.dp)
                         .background(accentColor(accent), CircleShape)
-                        .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) colors.keyText else colors.border,
-                            shape = CircleShape,
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(2.dp, colors.keyText, CircleShape)
+                            } else {
+                                Modifier
+                            },
                         )
                         .clickable { onSelect(accent) },
                 )
@@ -308,7 +310,7 @@ fun ActionRow(
                 Text(subtitle, color = colors.mutedText, fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
-        Text("›", color = colors.mutedText, fontSize = 20.sp)
+        NbIconView(NbIcon.ChevronRight, colors.mutedText, size = 16.dp)
     }
     if (showDivider) RowDivider()
 }

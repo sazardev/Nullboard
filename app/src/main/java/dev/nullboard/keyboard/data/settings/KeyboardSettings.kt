@@ -40,6 +40,28 @@ enum class KeyboardLayout(val label: String) {
     Dvorak("Dvorak"),
 }
 
+enum class InputLanguage(val label: String, val code: String) {
+    Spanish("Español", "es"),
+    English("English", "en"),
+    French("Français", "fr"),
+    Italian("Italiano", "it"),
+    Japanese("日本語", "ja"),
+    Chinese("中文", "zh"),
+    Korean("한국어", "ko"),
+}
+
+enum class KeyboardMode(val label: String) {    Standard("Normal"),
+    OneHandLeft("Una mano · izq."),
+    OneHandRight("Una mano · der."),
+    Floating("Flotante"),
+}
+
+enum class TabletLayout(val label: String) {
+    Auto("Automático"),
+    Wide("Ancho completo"),
+    Split("Dividido"),
+}
+
 enum class AiEngineChoice(val label: String) {
     Heuristic("Heurístico offline"),
     LlamaCpp("Llama.cpp (no instalado)"),
@@ -56,13 +78,19 @@ enum class VoiceEngineChoice(val label: String) {
  */
 data class KeyboardSettings(
     val theme: KeyboardTheme = KeyboardTheme.MonoDark,
+    val followSystemTheme: Boolean = false,
     val accent: AccentColor = AccentColor.NothingRed,
     val font: KeyboardFont = KeyboardFont.Mono,
     val keyShape: KeyShape = KeyShape.Squircle,
     val keyHeightDp: Int = 54,
     val fontSizeSp: Int = 20,
-    val showKeyBorders: Boolean = true,
+    val showKeyBorders: Boolean = false,
     val numberRow: Boolean = false,
+    val keySpacingDp: Int = 2,
+
+    val keyboardMode: KeyboardMode = KeyboardMode.Standard,
+    val keyboardWidthPercent: Int = 88,
+    val tabletLayout: TabletLayout = TabletLayout.Auto,
 
     val keySound: Boolean = true,
     val soundVolume: Int = 35,
@@ -70,13 +98,23 @@ data class KeyboardSettings(
     val hapticStrength: Int = 35,
 
     val layout: KeyboardLayout = KeyboardLayout.QwertyEs,
+    val inputLanguage: InputLanguage = InputLanguage.Spanish,
     val showSuggestions: Boolean = true,
+    val suggestionCount: Int = 3,
     val autoCapitalize: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
+    val autoCorrect: Boolean = false,
+    val nextWordPrediction: Boolean = true,
+    val swipeTyping: Boolean = true,
 
     val keepHistory: Boolean = true,
     val clipboardHistory: Boolean = true,
     val historyLimit: Int = 80,
+
+    val learnWords: Boolean = true,
+    val dictionaryLimit: Int = 500,
+    val learnContext: Boolean = true,
+    val incognito: Boolean = false,
 
     val aiEnabled: Boolean = true,
     val aiEngine: AiEngineChoice = AiEngineChoice.Heuristic,

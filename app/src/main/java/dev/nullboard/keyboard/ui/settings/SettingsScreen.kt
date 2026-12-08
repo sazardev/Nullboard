@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,14 +36,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nullboard.keyboard.data.dictionary.UserDictionaryRepository
 import dev.nullboard.keyboard.data.history.HistoryRepository
+import dev.nullboard.keyboard.handwriting.InkTemplateRepository
+import dev.nullboard.keyboard.data.learning.NgramRepository
 import dev.nullboard.keyboard.data.settings.AccentColor
 import dev.nullboard.keyboard.data.settings.AiEngineChoice
+import dev.nullboard.keyboard.data.settings.InputLanguage
 import dev.nullboard.keyboard.data.settings.KeyShape
 import dev.nullboard.keyboard.data.settings.KeyboardFont
 import dev.nullboard.keyboard.data.settings.KeyboardLayout
+import dev.nullboard.keyboard.data.settings.KeyboardMode
+import dev.nullboard.keyboard.data.settings.KeyboardSettings
 import dev.nullboard.keyboard.data.settings.KeyboardTheme
 import dev.nullboard.keyboard.data.settings.SettingsRepository
+import dev.nullboard.keyboard.data.settings.TabletLayout
 import dev.nullboard.keyboard.data.settings.VoiceEngineChoice
 import dev.nullboard.keyboard.ui.components.AccentRow
 import dev.nullboard.keyboard.ui.components.ActionRow
@@ -50,6 +60,9 @@ import dev.nullboard.keyboard.ui.components.InfoNote
 import dev.nullboard.keyboard.ui.components.SettingsGroup
 import dev.nullboard.keyboard.ui.components.SliderRow
 import dev.nullboard.keyboard.ui.components.ToggleRow
+import dev.nullboard.keyboard.ui.keyboard.KeyDef
+import dev.nullboard.keyboard.ui.keyboard.KeyType
+import dev.nullboard.keyboard.ui.keyboard.KeyView
 import dev.nullboard.keyboard.ui.theme.LocalNullboardColors
 import kotlin.math.roundToInt
 
@@ -57,11 +70,17 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     settingsRepository: SettingsRepository,
     historyRepository: HistoryRepository,
+    userDictionaryRepository: UserDictionaryRepository,
+    inkTemplateRepository: InkTemplateRepository,
+    ngramRepository: NgramRepository,
     micGranted: Boolean,
     onRequestMicPermission: () -> Unit,
 ) {
     val settings by settingsRepository.settings.collectAsState()
     val history by historyRepository.entries.collectAsState()
+    val learnedWords by userDictionaryRepository.entries.collectAsState()
+    val inkTemplates by inkTemplateRepository.templates.collectAsState()
+    val ngramEntries by ngramRepository.entries.collectAsState()
     val colors = LocalNullboardColors.current
 
     LazyColumn(
@@ -79,6 +98,10 @@ fun SettingsScreen(
         }
 
         item {
+            PreviewCard(settings)
+        }
+
+        item {
             SettingsGroup("Apariencia") {
                 ChoiceRow(
                     title = "Tema",
@@ -86,6 +109,14 @@ fun SettingsScreen(
                     selectedIndex = KeyboardTheme.entries.indexOf(settings.theme),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(theme = KeyboardTheme.entries[index]) }
+                    },
+                )
+                ToggleRow(
+                    title = "Seguir al sistema",
+                    subtitle = "Alterna claro/oscuro con Android",
+                    checked = settings.followSystemTheme,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(followSystemTheme = checked) }
                     },
                 )
                 AccentRow(
@@ -123,6 +154,50 @@ fun SettingsScreen(
                     checked = settings.showKeyBorders,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(showKeyBorders = checked) }
+                    },
+                    showDivider = false,
+                )
+            }
+        }
+
+        item {
+            SettingsGroup("Posición y tamaño") {
+                ChoiceRow(
+                    title = "Modo de teclado",
+                    options = KeyboardMode.entries.map { it.label },
+                    selectedIndex = KeyboardMode.entries.indexOf(settings.keyboardMode),
+                    onSelect = { index ->
+                        settingsRepository.update { it.copy(keyboardMode = KeyboardMode.entries[index]) }
+                    },
+                )
+                if (settings.keyboardMode != KeyboardMode.Standard) {
+                    SliderRow(
+                        title = "Ancho del teclado",
+                        valueLabel = "${settings.keyboardWidthPercent}%",
+                        value = settings.keyboardWidthPercent.toFloat(),
+                        range = 60f..100f,
+                        steps = 7,
+                        onValueChange = { value ->
+                            settingsRepository.update { it.copy(keyboardWidthPercent = value.roundToInt()) }
+                        },
+                    )
+                }
+                ChoiceRow(
+                    title = "Diseño en tableta",
+                    options = TabletLayout.entries.map { it.label },
+                    selectedIndex = TabletLayout.entries.indexOf(settings.tabletLayout),
+                    onSelect = { index ->
+                        settingsRepository.update { it.copy(tabletLayout = TabletLayout.entries[index]) }
+                    },
+                )
+                SliderRow(
+                    title = "Espaciado de tecla",
+                    valueLabel = "${settings.keySpacingDp} dp",
+                    value = settings.keySpacingDp.toFloat(),
+                    range = 0f..6f,
+                    steps = 5,
+                    onValueChange = { value ->
+                        settingsRepository.update { it.copy(keySpacingDp = value.roundToInt()) }
                     },
                     showDivider = false,
                 )
@@ -196,6 +271,18 @@ fun SettingsScreen(
         item {
             SettingsGroup("Escritura") {
                 ChoiceRow(
+                    title = "Idioma de entrada",
+                    options = InputLanguage.entries.map { it.label },
+                    selectedIndex = InputLanguage.entries.indexOf(settings.inputLanguage),
+                    onSelect = { index ->
+                        settingsRepository.update { it.copy(inputLanguage = InputLanguage.entries[index]) }
+                    },
+                )
+                InfoNote(
+                    "Japonés: kana directo (sin conversión a kanji). Coreano: composición de hangul. " +
+                        "Chino: diccionario pinyin básico integrado. La conversión completa necesita motores adicionales.",
+                )
+                ChoiceRow(
                     title = "Distribución",
                     options = KeyboardLayout.entries.map { it.label },
                     selectedIndex = KeyboardLayout.entries.indexOf(settings.layout),
@@ -210,6 +297,16 @@ fun SettingsScreen(
                         settingsRepository.update { it.copy(showSuggestions = checked) }
                     },
                 )
+                SliderRow(
+                    title = "Sugerencias visibles",
+                    valueLabel = "${settings.suggestionCount}",
+                    value = settings.suggestionCount.toFloat(),
+                    range = 1f..5f,
+                    steps = 3,
+                    onValueChange = { value ->
+                        settingsRepository.update { it.copy(suggestionCount = value.roundToInt()) }
+                    },
+                )
                 ToggleRow(
                     title = "Autocapitalizar",
                     checked = settings.autoCapitalize,
@@ -222,6 +319,30 @@ fun SettingsScreen(
                     checked = settings.doubleSpacePeriod,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(doubleSpacePeriod = checked) }
+                    },
+                )
+                ToggleRow(
+                    title = "Autocorrección",
+                    subtitle = "Solo palabras desconocidas a un error de distancia",
+                    checked = settings.autoCorrect,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(autoCorrect = checked) }
+                    },
+                )
+                ToggleRow(
+                    title = "Predecir siguiente palabra",
+                    subtitle = "Aprende de tus frases del historial, todo local",
+                    checked = settings.nextWordPrediction,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(nextWordPrediction = checked) }
+                    },
+                )
+                ToggleRow(
+                    title = "Deslizar para escribir",
+                    subtitle = "Traza una palabra sobre las letras; no en chino/coreano ni en modo dividido",
+                    checked = settings.swipeTyping,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(swipeTyping = checked) }
                     },
                     showDivider = false,
                 )
@@ -262,6 +383,74 @@ fun SettingsScreen(
                     onClick = { historyRepository.clear() },
                     showDivider = false,
                 )
+            }
+        }
+
+        item {
+            SettingsGroup("Aprendizaje local") {
+                ToggleRow(
+                    title = "Aprender al escribir",
+                    subtitle = "Tus palabras mejoran las sugerencias; nunca salen del dispositivo",
+                    checked = settings.learnWords,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(learnWords = checked) }
+                    },
+                )
+                ToggleRow(
+                    title = "Aprender contexto",
+                    subtitle = "Pares y tríos de palabras para predecir la siguiente",
+                    checked = settings.learnContext,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(learnContext = checked) }
+                    },
+                )
+                SliderRow(
+                    title = "Límite del diccionario",
+                    valueLabel = "${settings.dictionaryLimit} palabras",
+                    value = settings.dictionaryLimit.toFloat(),
+                    range = 100f..2000f,
+                    steps = 18,
+                    onValueChange = { value ->
+                        val limit = value.roundToInt()
+                        settingsRepository.update { it.copy(dictionaryLimit = limit) }
+                        userDictionaryRepository.trim(limit)
+                    },
+                )
+                ActionRow(
+                    title = "Borrar palabras aprendidas",
+                    subtitle = "${learnedWords.size} palabras guardadas",
+                    destructive = true,
+                    onClick = { userDictionaryRepository.clear() },
+                )
+                ActionRow(
+                    title = "Borrar contexto aprendido",
+                    subtitle = "${ngramEntries.size} patrones de IA local",
+                    destructive = true,
+                    onClick = { ngramRepository.clear() },
+                )
+                ActionRow(
+                    title = "Borrar plantillas de escritura",
+                    subtitle = "${inkTemplates.size} caracteres dibujados",
+                    destructive = true,
+                    onClick = { inkTemplateRepository.clear() },
+                    showDivider = false,
+                )
+            }
+        }
+
+        item {
+            SettingsGroup("Trucos e IA local") {
+                val topWord = ngramEntries.filter { it.tokens.size == 1 }.maxByOrNull { it.count }
+                InfoNote(
+                    "Tu IA local ha aprendido ${ngramEntries.count { it.tokens.size > 1 }} patrones de contexto " +
+                        "y ${ngramEntries.count { it.tokens.size == 1 }} palabras. Todo se queda en el dispositivo.",
+                )
+                if (topWord != null) {
+                    InfoNote("Palabra más usada: «${topWord.tokens.first()}» (${topWord.count} veces).")
+                }
+                InfoNote("Mantén una tecla para acentos y variantes; doble espacio añade un punto.")
+                InfoNote("Desliza sobre las letras para escribir; el icono del lápiz abre el pad de escritura a mano.")
+                InfoNote("La predicción de la siguiente palabra usa tu historial y lo que aprendes aquí.")
             }
         }
 
@@ -328,6 +517,27 @@ fun SettingsScreen(
         item {
             SettingsGroup("Privacidad") {
                 InfoNote("Sin permiso de INTERNET. Nada sale de este dispositivo: ni texto, ni audio, ni estadísticas.")
+                InfoNote("En campos de contraseña no se guardan palabras, historial ni sugerencias.")
+                InfoNote("Los trazos de escritura a mano se guardan normalizados en el almacenamiento privado y puedes borrarlos desde aquí.")
+                ToggleRow(
+                    title = "Modo incógnito",
+                    subtitle = "No guarda ni aprende nada de lo que escribes",
+                    checked = settings.incognito,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(incognito = checked) }
+                    },
+                )
+                ActionRow(
+                    title = "Borrar todo lo aprendido",
+                    subtitle = "Historial, diccionario, contexto y trazos",
+                    destructive = true,
+                    onClick = {
+                        historyRepository.clear()
+                        userDictionaryRepository.clear()
+                        ngramRepository.clear()
+                        inkTemplateRepository.clear()
+                    },
+                )
                 InfoNote("Copias de seguridad desactivadas. El historial vive en SharedPreferences privado y puedes borrarlo cuando quieras.")
                 ActionRow(
                     title = "Restablecer todos los ajustes",
@@ -340,7 +550,7 @@ fun SettingsScreen(
 
         item {
             SettingsGroup("Acerca de") {
-                InfoNote("Nullboard 0.1.0 · Código abierto bajo licencia Apache-2.0.")
+                InfoNote("Nullboard 0.2.0 · Código abierto bajo licencia Apache-2.0.")
                 InfoNote("Kotlin + Jetpack Compose. Sin anuncios, sin cuentas, sin telemetría.")
             }
         }
@@ -372,6 +582,44 @@ private fun Header() {
 }
 
 @Composable
+private fun PreviewCard(settings: KeyboardSettings) {
+    val preview = remember(settings) {
+        settings.copy(keyHeightDp = 44, fontSizeSp = 16)
+    }
+    SettingsGroup("Vista previa") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            PreviewKey(KeyDef(output = "q"), preview)
+            PreviewKey(KeyDef(output = "ñ"), preview)
+            PreviewKey(KeyDef(type = KeyType.Symbols, label = "?123"), preview)
+            PreviewKey(KeyDef(type = KeyType.Space, label = "· · ·"), preview)
+            PreviewKey(KeyDef(type = KeyType.Enter, label = "↵"), preview)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PreviewKey(key: KeyDef, settings: KeyboardSettings) {
+    KeyView(
+        key = key,
+        settings = settings,
+        colors = LocalNullboardColors.current,
+        shiftActive = false,
+        listening = false,
+        onPress = {},
+        onLongPress = {},
+        onRepeat = {},
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight(),
+    )
+}
+
+@Composable
 private fun SetupCard(micGranted: Boolean, onRequestMicPermission: () -> Unit) {
     val colors = LocalNullboardColors.current
     val context = LocalContext.current
@@ -379,8 +627,8 @@ private fun SetupCard(micGranted: Boolean, onRequestMicPermission: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(colors.surface, RoundedCornerShape(20.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+            .background(colors.surface, RoundedCornerShape(16.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {
         Text("Activar Nullboard", color = colors.keyText, fontSize = 16.sp)

@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nullboard.keyboard.ui.components.NbIcon
+import dev.nullboard.keyboard.ui.components.NbIconView
 import dev.nullboard.keyboard.ui.theme.NullboardColors
 
 @Composable
@@ -111,36 +113,41 @@ fun EmojiPicker(
                 .padding(horizontal = 3.dp, vertical = 2.dp),
         ) {
             EmojiControl("ABC", 1.3f, colors, fontFamily, onLetters)
-            EmojiControl("⌫", 1.2f, colors, fontFamily, onDelete)
+            EmojiControl(null, 1.2f, colors, fontFamily, onDelete, icon = NbIcon.Backspace)
             EmojiControl("· · ·", 3f, colors, fontFamily, onSpace)
-            EmojiControl("↵", 1.4f, colors, fontFamily, onEnter)
+            EmojiControl(null, 1.4f, colors, fontFamily, onEnter, icon = NbIcon.Enter)
         }
     }
 }
 
 @Composable
 private fun RowScope.EmojiControl(
-    label: String,
+    label: String?,
     weight: Float,
     colors: NullboardColors,
     fontFamily: FontFamily,
     onClick: () -> Unit,
+    icon: NbIcon? = null,
 ) {
     Box(
         modifier = Modifier
             .weight(weight)
             .fillMaxHeight()
             .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(colors.specialKey)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = colors.specialKeyText,
-            fontFamily = fontFamily,
-            fontSize = 13.sp,
-        )
+        if (icon != null) {
+            NbIconView(icon, colors.specialKeyText, size = 18.dp)
+        } else {
+            Text(
+                text = label.orEmpty(),
+                color = colors.specialKeyText,
+                fontFamily = fontFamily,
+                fontSize = 13.sp,
+            )
+        }
     }
 }

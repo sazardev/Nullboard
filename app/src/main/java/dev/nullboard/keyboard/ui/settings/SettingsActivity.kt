@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.nullboard.keyboard.NullboardApp
 import dev.nullboard.keyboard.ui.theme.NullboardTheme
+import dev.nullboard.keyboard.ui.theme.effectiveKeyboardTheme
 
 class SettingsActivity : ComponentActivity() {
 
@@ -32,10 +33,13 @@ class SettingsActivity : ComponentActivity() {
         val app = application as NullboardApp
         setContent {
             val settings by app.settingsRepository.settings.collectAsState()
-            NullboardTheme(theme = settings.theme, accent = settings.accent) {
+            NullboardTheme(theme = effectiveKeyboardTheme(settings), accent = settings.accent) {
                 SettingsScreen(
                     settingsRepository = app.settingsRepository,
                     historyRepository = app.historyRepository,
+                    userDictionaryRepository = app.userDictionaryRepository,
+                    inkTemplateRepository = app.inkTemplateRepository,
+                    ngramRepository = app.ngramRepository,
                     micGranted = micGranted,
                     onRequestMicPermission = {
                         micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
