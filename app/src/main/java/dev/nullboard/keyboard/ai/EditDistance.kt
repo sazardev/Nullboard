@@ -7,6 +7,13 @@ package dev.nullboard.keyboard.ai
  */
 object EditDistance {
 
+    private val combiningMarks = Regex("\\p{Mn}+")
+
+    /** Lowercase text without diacritics, for tolerant comparisons. */
+    fun fold(text: String): String =
+        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+            .replace(combiningMarks, "")
+
     /** Distance between [a] and [b], capped at `max + 1` for early exit. */
     fun damerauLevenshtein(a: String, b: String, max: Int = Int.MAX_VALUE): Int {
         if (a == b) return 0

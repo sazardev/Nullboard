@@ -568,6 +568,11 @@ class KeyboardController(
         lastCorrection = null
         ic.deleteSurroundingText(length, 0)
         ic.commitText(pending.original, 1)
+        val s = settingsRepository.current
+        if (s.learnWords && !sensitiveField && !s.incognito) {
+            // The user rejected this correction: remember the word as theirs.
+            userDictionaryRepository.learn(pending.original, s.dictionaryLimit)
+        }
         updateShiftFromContext()
         refreshSuggestions()
         return true

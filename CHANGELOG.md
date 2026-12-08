@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico.
 
+## [0.2.1] - 2026-12-08
+
+### Mejorado
+
+- **Corrector más seguro**: comparación sin acentos (solo añade, nunca quita),
+  sin correcciones ambiguas cuando no hay contexto y aprendizaje de la palabra
+  original al deshacer una corrección.
+- Vocabularios latinos ampliados con verbos y formas de uso frecuente.
+
 ## [0.2.0] - 2026-12-07
 
 ### Añadido

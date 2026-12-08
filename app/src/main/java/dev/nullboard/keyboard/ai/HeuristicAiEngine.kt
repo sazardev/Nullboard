@@ -62,33 +62,38 @@ class HeuristicAiEngine(
     override fun correction(word: String, context: List<String>): String? {
         if (word.length < 3) return null
         val lower = word.lowercase()
+        val folded = EditDistance.fold(lower)
+        val wordAccents = lower.count { it.code > 127 }
         val predicted = nextWords(context).mapTo(HashSet()) { it.lowercase() }
         val seen = HashSet<String>()
-        val candidates = sequence {
+        val matches = ArrayList<Pair<String, Int>>()
+
+        for (candidate in sequence {
             yieldAll(learned())
             yieldAll(historyWords())
             yieldAll(vocabularyByInitial[lower.first()].orEmpty())
-        }
-            .filter { candidate ->
-                candidate.length in (word.length - 1)..(word.length + 1) &&
-                    !candidate.equals(word, ignoreCase = true) &&
-                    seen.add(candidate.lowercase())
-            }
+        }) {
+            val candidateLower = candidate.lowercase()
+            if (candidateLower == lower || !seen.add(candidateLower)) continue
+            if (candidate.length !in (word.length - 1)..(word.length + 1)) continue
 
-        var best: String? = null
-        var bestScore = Int.MAX_VALUE
-        for (candidate in candidates) {
-            if (EditDistance.damerauLevenshtein(lower, candidate.lowercase(), max = 1) != 1) {
-                continue
+            val candidateFolded = EditDistance.fold(candidateLower)
+            val distance = if (candidateFolded == folded) {
+                // Accents may be added, never stripped from what the user typed.
+                if (candidateLower.count { it.code > 127 } >= wordAccents) 0 else 2
+            } else {
+                EditDistance.damerauLevenshtein(folded, candidateFolded, max = 1)
             }
-            val score = if (candidate.lowercase() in predicted) 0 else 1
-            if (score < bestScore) {
-                best = candidate
-                bestScore = score
-            }
-            if (bestScore == 0) break
+            if (distance <= 1) matches.add(candidate to distance)
         }
-        return best
+        if (matches.isEmpty()) return null
+
+        // Prefer a candidate the context model expects; otherwise only act
+        // when there is a single plausible word, so ambiguity changes nothing.
+        val bestDistance = matches.minOf { it.second }
+        val best = matches.filter { it.second == bestDistance }
+        best.firstOrNull { it.first.lowercase() in predicted }?.let { return it.first }
+        return best.distinctBy { it.first.lowercase() }.singleOrNull()?.first
     }
 
     override fun swipeCandidates(): List<String> =

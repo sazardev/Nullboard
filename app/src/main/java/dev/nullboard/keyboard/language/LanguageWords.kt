@@ -28,6 +28,12 @@ object LanguageWords {
         "amiga", "familia", "ciudad", "país", "lugar", "manera", "forma", "parte",
         "cosa", "cosas", "agua", "comida", "escuela", "amor", "feliz", "triste",
         "bonito", "gato", "perro", "hola qué tal", "mucho gusto",
+        "vale", "entonces", "quiero", "puedo", "tengo", "hacer", "decir", "saber",
+        "vamos", "está", "estoy", "estás", "ser", "tener", "ir", "ver", "venir",
+        "dar", "poner", "salir", "llegar", "pasar", "quedar", "hablar", "escribir",
+        "leer", "comer", "beber", "dormir", "trabajar", "jugar", "pensar",
+        "sentir", "mirar", "escuchar", "entender", "aprender", "abrir", "cerrar",
+        "vivir", "amar", "querer", "deber", "poder", "minuto", "segundo", "momento",
     )
 
     private val english = listOf(
@@ -46,6 +52,14 @@ object LanguageWords {
         "maybe", "today", "tomorrow", "yesterday", "friend", "family", "house",
         "home", "water", "food", "school", "city", "country", "love", "happy",
         "sad", "beautiful", "big", "small", "cat", "dog", "how are you",
+        "going", "need", "feel", "find", "tell", "ask", "seem", "try", "leave",
+        "call", "keep", "let", "put", "mean", "become", "show", "hear", "play",
+        "run", "move", "live", "believe", "hold", "bring", "happen", "write",
+        "provide", "sit", "stand", "lose", "pay", "meet", "include", "continue",
+        "learn", "change", "lead", "understand", "watch", "follow", "stop",
+        "create", "speak", "read", "spend", "grow", "open", "walk", "win",
+        "offer", "remember", "consider", "appear", "buy", "wait", "serve", "die",
+        "send", "expect", "build", "stay", "fall", "cut", "reach",
     )
 
     private val french = listOf(
@@ -64,6 +78,12 @@ object LanguageWords {
         "peut-être", "bien", "mal", "bon", "mauvais", "grand", "petit", "nouveau",
         "beau", "heureux", "triste", "chat", "chien", "eau", "nourriture",
         "école", "amour",
+        "suis", "es", "sommes", "êtes", "sont", "ai", "as", "avons", "avez",
+        "ont", "vais", "vas", "allons", "allez", "vont", "peux", "peut",
+        "pouvons", "voulez", "veut", "sais", "sait", "vois", "voit", "mange",
+        "bois", "prends", "donne", "parle", "lis", "écris", "aime",
+        "merci beaucoup", "bonne journée", "bonne nuit", "à bientôt",
+        "excusez-moi", "pardon",
     )
 
     private val italian = listOf(
@@ -82,6 +102,11 @@ object LanguageWords {
         "forse", "bene", "male", "buono", "cattivo", "grande", "piccolo",
         "nuovo", "bello", "felice", "triste", "gatto", "cane", "acqua", "cibo",
         "scuola", "amore",
+        "sono", "sei", "siamo", "siete", "ho", "hai", "abbiamo", "avete",
+        "hanno", "vado", "vai", "andiamo", "vengono", "posso", "può", "voglio",
+        "vuole", "so", "sa", "vedo", "vede", "mangio", "bevo", "prendo", "do",
+        "parlo", "leggo", "scrivo", "amo", "grazie mille", "buonanotte",
+        "a presto", "scusa", "per piacere",
     )
 
     private val japanese = listOf(

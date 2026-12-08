@@ -28,6 +28,13 @@ class EditDistanceTest {
     }
 
     @Test
+    fun `folds diacritics without touching the base letters`() {
+        assertEquals("pinguino", EditDistance.fold("pingüino"))
+        assertEquals("mas", EditDistance.fold("más"))
+        assertEquals("nino", EditDistance.fold("niño"))
+    }
+
+    @Test
     fun `handles empty strings`() {
         assertEquals(3, EditDistance.damerauLevenshtein("", "abc"))
         assertEquals(3, EditDistance.damerauLevenshtein("abc", ""))

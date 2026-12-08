@@ -550,7 +550,7 @@ fun SettingsScreen(
 
         item {
             SettingsGroup("Acerca de") {
-                InfoNote("Nullboard 0.2.0 · Código abierto bajo licencia Apache-2.0.")
+                InfoNote("Nullboard 0.2.1 · Código abierto bajo licencia Apache-2.0.")
                 InfoNote("Kotlin + Jetpack Compose. Sin anuncios, sin cuentas, sin telemetría.")
             }
         }

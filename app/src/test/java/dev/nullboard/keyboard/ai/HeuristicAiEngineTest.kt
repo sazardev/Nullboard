@@ -86,6 +86,25 @@ class HeuristicAiEngineTest {
     }
 
     @Test
+    fun `does not guess when two corrections are equally plausible`() {
+        val ambiguous = HeuristicAiEngine(
+            vocabulary = listOf("casa", "cosa"),
+            history = { emptyList() },
+        )
+
+        assertNull(ambiguous.correction("csa"))
+    }
+
+    @Test
+    fun `adds missing accents but never strips them`() {
+        val accented = HeuristicAiEngine(vocabulary = listOf("más"), history = { emptyList() })
+        val plain = HeuristicAiEngine(vocabulary = listOf("mas"), history = { emptyList() })
+
+        assertEquals("más", accented.correction("mas"))
+        assertNull(plain.correction("más"))
+    }
+
+    @Test
     fun `knows vocabulary, learned and history words`() {
         assertTrue(engine.isKnownWord("hola"))
         assertTrue(engine.isKnownWord("HOLA"))

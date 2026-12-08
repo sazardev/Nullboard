@@ -26,7 +26,7 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
   vibración, layouts, sugerencias, IA y voz.
 - **Open source**: Apache-2.0.
 
-## Funcionalidades (v0.2.0)
+## Funcionalidades (v0.2.1)
 
 - Teclado QWERTY con variantes **QWERTY español, AZERTY, QWERTZ y Dvorak**,
   fila numérica opcional y acentos por pulsación larga.

@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Versión del documento | 0.2 |
-| Estado | v0.2.0 implementada |
+| Estado | v0.2.1 implementada |
 | Plataforma | Android 8.0+ (API 26), compilada contra API 37.1 |
 | Paquete | `dev.nullboard.keyboard` |
 | Licencia | Apache-2.0 |
@@ -103,7 +103,7 @@ historial.
 | RF-16 | Modos de teclado | Normal, una mano izquierda/derecha (ancho 60–100 %), flotante arrastrable en horizontal y tableta con centrado, ancho completo o filas divididas |
 | RF-17 | Aprendizaje local | Aprende palabras al separar (espacio, enter, coma, punto) o al aceptar una sugerencia; deduplica sin distinguir mayúsculas, ordena por frecuencia, respeta el límite y se puede borrar |
 | RF-18 | Campos sensibles | En contraseñas o editores con `IME_FLAG_NO_PERSONALIZED_LEARNING` no se aprenden palabras, no se guarda historial y no se muestran sugerencias |
-| RF-19 | Autocorrección | Opcional y conservadora: al separar una palabra, solo si es desconocida, tiene ≥ 3 letras, no es acrónimo ni contiene puntuación, y existe un candidato a distancia Damerau-Levenshtein 1; conserva la mayúscula inicial y, entre candidatos iguales, prefiere el que encaja con el contexto aprendido |
+| RF-19 | Autocorrección | Opcional y conservadora: al separar una palabra, solo si es desconocida, tiene ≥ 3 letras, no es acrónimo ni contiene puntuación, y existe un candidato cercano; compara sin acentos (solo añade acentos, nunca los quita), conserva la mayúscula inicial, prefiere el candidato que encaja con el contexto y no corrige si hay varios candidatos ambiguos sin contexto; al deshacer con ⌫ aprende la palabra original |
 | RF-20 | Predicción | Tras un espacio propone la siguiente palabra: primero los pares vistos en el historial ordenados por frecuencia y luego bigramas bilingües integrados; el ajuste se puede desactivar |
 | RF-21 | Idiomas | El selector cambia vocabulario y acentos: latinos completos; JA usa kana con dakuten y candidatos kanji de un diccionario integrado, KO compone hangul desde jamo y ZH muestra candidatos pinyin → hanzi de un diccionario básico |
 | RF-22 | Deslizar | Arrastrar sobre las letras dibuja una estela y al soltar decodifica la palabra con mejor puntuación; no se activa en modo dividido, chino ni coreano; el primer carácter pulsado se sustituye por la palabra final |
