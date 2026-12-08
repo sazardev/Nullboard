@@ -14,6 +14,7 @@ import dev.nullboard.keyboard.ai.AiEngineRegistry
 import dev.nullboard.keyboard.ai.LocalAiEngine
 import dev.nullboard.keyboard.ai.RewriteAction
 import dev.nullboard.keyboard.data.clipboard.ClipboardReader
+import dev.nullboard.keyboard.data.diagnostics.DiagnosticsLog
 import dev.nullboard.keyboard.data.dictionary.UserDictionaryRepository
 import dev.nullboard.keyboard.data.history.HistoryKind
 import dev.nullboard.keyboard.data.history.HistoryRepository
@@ -133,6 +134,7 @@ class KeyboardController(
         editorInfo = info
         suggestionCachePrefix = null
         suggestionCache = emptyList()
+        DiagnosticsLog.log("IME adjuntado · ${settingsRepository.current.inputLanguage.code}")
         updateShiftFromContext()
         refreshSuggestions()
     }
@@ -141,6 +143,7 @@ class KeyboardController(
         stopVoice()
         finishComposition()
         recentWords.clear()
+        DiagnosticsLog.log("IME separado")
         inputConnection = null
         editorInfo = null
         suggestions = emptyList()
@@ -273,6 +276,7 @@ class KeyboardController(
         swipeUndo = 0
         swipeCapitalize = false
         commitRaw("$display${wordSeparator()}")
+        DiagnosticsLog.log("gesto decodificado · ${display.length} letras")
         val s = settingsRepository.current
         if (s.learnWords && !sensitiveField && !s.incognito) {
             userDictionaryRepository.learn(display, s.dictionaryLimit)
@@ -404,6 +408,7 @@ class KeyboardController(
         speechInput = input
         listening = true
         voicePartial = ""
+        DiagnosticsLog.log("dictado iniciado · ${input.id}")
         input.start(
             onPartial = { voicePartial = it },
             onFinal = { text ->
@@ -573,6 +578,7 @@ class KeyboardController(
             // The user rejected this correction: remember the word as theirs.
             userDictionaryRepository.learn(pending.original, s.dictionaryLimit)
         }
+        DiagnosticsLog.log("corrección deshecha")
         updateShiftFromContext()
         refreshSuggestions()
         return true
@@ -650,6 +656,7 @@ class KeyboardController(
         ic.deleteSurroundingText(word.length, 0)
         commitRaw(display)
         lastCorrection = Correction(word, display, System.currentTimeMillis())
+        DiagnosticsLog.log("autocorrección aplicada · ${word.length} letras")
     }
 
     private fun refreshSuggestions() {

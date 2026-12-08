@@ -52,6 +52,7 @@ historial.
 | `data.dictionary` | Diccionario aprendido en el dispositivo | `UserDictionaryRepository`, `LearnedWord`, `LearnedWords` |
 | `data.learning` | Modelo estadístico de contexto | `NgramModel`, `NgramRepository`, `NgramEntry` |
 | `data.security` | Cifrado local de datos en reposo | `LocalVault` |
+| `data.diagnostics` | Autocomprobaciones y registro técnico | `HealthCheck`, `DiagnosticsLog` |
 | `data.clipboard` | Lectura/escritura del portapapeles | `ClipboardReader` |
 | `language` | Vocabulario, composición CJK y diccionarios | `LanguageWords`, `HangulComposer`, `PinyinDictionary`, `KanaDictionary`, `PrefixLookup` |
 | `handwriting` | Reconocimiento de trazos offline | `InkRecognizer`, `InkTemplateRepository`, `InkTemplate`, `InkStroke` |

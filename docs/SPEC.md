@@ -111,6 +111,7 @@ historial.
 | RF-24 | IA local | Aprende unigramas, bigramas y trigramas de las palabras escritas y predice la siguiente con el contexto más largo disponible; límite acotado, ajuste on/off y borrado desde ajustes |
 | RF-25 | Seguridad local | Historial, diccionario, n-gramas y trazos se cifran en reposo con AES-GCM y una clave no exportable del Android Keystore; si el Keystore falla se conserva el texto plano para no perder datos, y el modo incógnito no guarda ni aprende nada |
 | RF-26 | Detalles de escritura | Los emojis recientes persisten; ⌫ justo después de una autocorrección la deshace (5 s); arrastrar sobre el espacio mueve el cursor; arrastrar sobre ⌫ borra palabras; mantener una entrada del historial la borra |
+| RF-27 | Diagnóstico | Ajustes muestra comprobaciones (INTERNET ausente, Keystore, IME activo, micrófono, rangos de ajustes, datos aprendidos) y un registro técnico en memoria que nunca guarda texto escrito, con acciones de copiar informe y limpiar |
 
 ## 6. Matriz de ajustes
 
@@ -125,7 +126,7 @@ historial.
 | Tamaño de letra | `font_size` | 20 sp | 14–28 sp | Tamaño del texto de las teclas |
 | Bordes de tecla | `key_borders` | No | Sí / No | Borde de 1 dp en teclas normales |
 | Fila de números | `number_row` | No | Sí / No | Fila 1234567890 sobre las letras |
-| Espaciado de tecla | `key_spacing` | 2 dp | 0–6 dp | Separación horizontal entre teclas |
+| Espaciado de tecla | `key_spacing` | 3 dp | 0–6 dp | Separación horizontal entre teclas |
 | Modo de teclado | `keyboard_mode` | Normal | Normal / Una mano izq. / Una mano der. / Flotante | Ancho y alineación del teclado; el flotante se arrastra en horizontal |
 | Ancho del teclado | `keyboard_width` | 88 % | 60–100 % | Ancho relativo en modo una mano o flotante |
 | Diseño en tableta | `tablet_layout` | Automático | Automático / Ancho completo / Dividido | Centrado a 840 dp, ancho total o filas divididas en pantallas ≥ 600 dp |

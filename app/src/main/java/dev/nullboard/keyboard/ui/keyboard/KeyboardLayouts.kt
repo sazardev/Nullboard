@@ -39,7 +39,7 @@ object Keys {
     val Shift = KeyDef(type = KeyType.Shift, label = "⇧")
     val Backspace = KeyDef(type = KeyType.Backspace, label = "⌫", weight = 1.2f)
     val Enter = KeyDef(type = KeyType.Enter, label = "↵", weight = 1.4f)
-    val Space = KeyDef(type = KeyType.Space, label = "· · ·", weight = 4f)
+    val Space = KeyDef(type = KeyType.Space, label = "· · ·", weight = 4.5f)
     val Symbols = KeyDef(type = KeyType.Symbols, label = "?123", weight = 1.3f)
     val SymbolsMore = KeyDef(type = KeyType.SymbolsMore, label = "=<", weight = 1.2f)
     val Letters = KeyDef(type = KeyType.Letters, label = "ABC", weight = 1.3f)

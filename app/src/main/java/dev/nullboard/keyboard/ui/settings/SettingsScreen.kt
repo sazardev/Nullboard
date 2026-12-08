@@ -37,9 +37,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nullboard.keyboard.data.dictionary.UserDictionaryRepository
+import dev.nullboard.keyboard.data.diagnostics.DiagnosticsLog
+import dev.nullboard.keyboard.data.diagnostics.HealthCheck
 import dev.nullboard.keyboard.data.history.HistoryRepository
 import dev.nullboard.keyboard.handwriting.InkTemplateRepository
 import dev.nullboard.keyboard.data.learning.NgramRepository
+import dev.nullboard.keyboard.data.clipboard.ClipboardReader
 import dev.nullboard.keyboard.data.settings.AccentColor
 import dev.nullboard.keyboard.data.settings.AiEngineChoice
 import dev.nullboard.keyboard.data.settings.InputLanguage
@@ -545,6 +548,47 @@ fun SettingsScreen(
                     onClick = { settingsRepository.resetAll() },
                     showDivider = false,
                 )
+            }
+        }
+
+        item {
+            SettingsGroup("Diagnóstico") {
+                val context = LocalContext.current
+                val checks = remember(
+                    settings,
+                    learnedWords.size,
+                    ngramEntries.size,
+                    inkTemplates.size,
+                    micGranted,
+                ) {
+                    HealthCheck.run(
+                        context = context,
+                        settings = settings,
+                        learnedWords = learnedWords.size,
+                        contextPatterns = ngramEntries.size,
+                        inkTemplates = inkTemplates.size,
+                        micGranted = micGranted,
+                    )
+                }
+                checks.forEach { check ->
+                    InfoNote("${check.status.marker} ${check.title}: ${check.detail}")
+                }
+                ActionRow(
+                    title = "Copiar informe",
+                    subtitle = "Comprobaciones y registro reciente, sin texto escrito",
+                    onClick = { ClipboardReader.write(context, DiagnosticsLog.report(checks)) },
+                )
+                ActionRow(
+                    title = "Limpiar registro",
+                    destructive = true,
+                    onClick = { DiagnosticsLog.clear() },
+                )
+                val logEntries by DiagnosticsLog.entries.collectAsState()
+                if (logEntries.isEmpty()) {
+                    InfoNote("Sin eventos todavía.")
+                } else {
+                    logEntries.takeLast(5).forEach { line -> InfoNote(line) }
+                }
             }
         }
 

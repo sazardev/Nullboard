@@ -86,7 +86,7 @@ data class KeyboardSettings(
     val fontSizeSp: Int = 20,
     val showKeyBorders: Boolean = false,
     val numberRow: Boolean = false,
-    val keySpacingDp: Int = 2,
+    val keySpacingDp: Int = 3,
 
     val keyboardMode: KeyboardMode = KeyboardMode.Standard,
     val keyboardWidthPercent: Int = 88,

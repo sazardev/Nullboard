@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico.
 
+## [Unreleased]
+
+### Mejorado
+
+- **Diagnóstico integrado**: comprobaciones de salud (permiso de red, Keystore,
+  IME activo, micrófono, rangos de ajustes, datos aprendidos) y registro técnico
+  en memoria sin texto escrito, copiable desde ajustes.
+- Más espacio entre teclas (3 dp por defecto) y barra espaciadora más ancha.
+
 ## [0.2.1] - 2026-12-08
 
 ### Mejorado
