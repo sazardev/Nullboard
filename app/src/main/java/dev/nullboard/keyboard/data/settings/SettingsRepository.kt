@@ -69,6 +69,7 @@ class SettingsRepository(context: Context) {
             dictionaryLimit = prefs.getInt(KEY_DICTIONARY_LIMIT, d.dictionaryLimit),
             learnContext = prefs.getBoolean(KEY_LEARN_CONTEXT, d.learnContext),
             incognito = prefs.getBoolean(KEY_INCOGNITO, d.incognito),
+            checkUpdates = prefs.getBoolean(KEY_CHECK_UPDATES, d.checkUpdates),
             aiEnabled = prefs.getBoolean(KEY_AI, d.aiEnabled),
             aiEngine = enum(KEY_AI_ENGINE, d.aiEngine),
             voiceEnabled = prefs.getBoolean(KEY_VOICE, d.voiceEnabled),
@@ -111,6 +112,7 @@ class SettingsRepository(context: Context) {
             putInt(KEY_DICTIONARY_LIMIT, s.dictionaryLimit)
             putBoolean(KEY_LEARN_CONTEXT, s.learnContext)
             putBoolean(KEY_INCOGNITO, s.incognito)
+            putBoolean(KEY_CHECK_UPDATES, s.checkUpdates)
             putBoolean(KEY_AI, s.aiEnabled)
             putString(KEY_AI_ENGINE, s.aiEngine.name)
             putBoolean(KEY_VOICE, s.voiceEnabled)
@@ -159,6 +161,7 @@ class SettingsRepository(context: Context) {
         const val KEY_DICTIONARY_LIMIT = "dictionary_limit"
         const val KEY_LEARN_CONTEXT = "learn_context"
         const val KEY_INCOGNITO = "incognito"
+        const val KEY_CHECK_UPDATES = "check_updates"
         const val KEY_AI = "ai"
         const val KEY_AI_ENGINE = "ai_engine"
         const val KEY_VOICE = "voice"

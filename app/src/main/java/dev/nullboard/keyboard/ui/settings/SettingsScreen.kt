@@ -26,9 +26,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,8 @@ import dev.nullboard.keyboard.data.settings.KeyboardTheme
 import dev.nullboard.keyboard.data.settings.SettingsRepository
 import dev.nullboard.keyboard.data.settings.TabletLayout
 import dev.nullboard.keyboard.data.settings.VoiceEngineChoice
+import dev.nullboard.keyboard.data.update.GithubUpdater
+import dev.nullboard.keyboard.data.update.UpdateInfo
 import dev.nullboard.keyboard.ui.components.AccentRow
 import dev.nullboard.keyboard.ui.components.ActionRow
 import dev.nullboard.keyboard.ui.components.ChoiceRow
@@ -68,6 +74,7 @@ import dev.nullboard.keyboard.ui.keyboard.KeyType
 import dev.nullboard.keyboard.ui.keyboard.KeyView
 import dev.nullboard.keyboard.ui.theme.LocalNullboardColors
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -552,6 +559,10 @@ fun SettingsScreen(
         }
 
         item {
+            UpdateSection(settingsRepository)
+        }
+
+        item {
             SettingsGroup("Diagnóstico") {
                 val context = LocalContext.current
                 val checks = remember(
@@ -622,6 +633,79 @@ private fun Header() {
             color = colors.mutedText,
             fontSize = 12.sp,
         )
+    }
+}
+
+@Composable
+private fun UpdateSection(settingsRepository: SettingsRepository) {
+    val settings by settingsRepository.settings.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val updater = remember(context) { GithubUpdater(context) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var available by remember { mutableStateOf<UpdateInfo?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun check() {
+        if (busy) return
+        busy = true
+        status = "Buscando en GitHub…"
+        scope.launch {
+            val latest = updater.latest()
+            busy = false
+            val newer = latest?.takeIf { updater.isNewer(it.version) }
+            available = newer
+            status = when {
+                latest == null -> "No se pudo consultar GitHub"
+                newer != null -> "Nueva versión: ${newer.version}"
+                else -> "Al día · ${updater.currentVersion()}"
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (settings.checkUpdates) check()
+    }
+
+    SettingsGroup("Actualizaciones") {
+        ToggleRow(
+            title = "Buscar al abrir la app",
+            subtitle = "Consulta GitHub; la instalación la confirmas tú",
+            checked = settings.checkUpdates,
+            onCheckedChange = { checked ->
+                settingsRepository.update { it.copy(checkUpdates = checked) }
+            },
+        )
+        ActionRow(
+            title = if (busy) "Buscando…" else "Buscar actualización ahora",
+            subtitle = status,
+            onClick = { check() },
+        )
+        val update = available
+        if (update != null) {
+            ActionRow(
+                title = "Descargar e instalar ${update.version}",
+                subtitle = "Se abrirá el instalador de Android",
+                onClick = {
+                    if (!busy) {
+                        busy = true
+                        status = "Descargando…"
+                        scope.launch {
+                            val file = updater.download(update)
+                            busy = false
+                            if (file == null) {
+                                status = "Error al descargar"
+                            } else {
+                                status = "Abriendo instalador…"
+                                runCatching { updater.install(file) }
+                                    .onFailure { status = "Permite instalar apps desconocidas" }
+                            }
+                        }
+                    }
+                },
+                showDivider = false,
+            )
+        }
     }
 }
 

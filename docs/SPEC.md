@@ -58,6 +58,7 @@ historial.
   que escribes para predecir la siguiente palabra, con borrado explícito.
 - **Seguridad**: cifrado en reposo de los datos aprendidos con una clave del
   Android Keystore, modo incógnito y borrado conjunto.
+- **Actualización automática opcional** desde GitHub Releases: consulta la última versión, descarga el APK y abre el instalador del sistema. Es la única función de red y está documentada como excepción opt-in.
 - **Configuración**: tema automático del sistema y número de sugerencias.
 - **Detalles de escritura**: emojis recientes persistentes, deshacer
   autocorrección, cursor por arrastre en el espacio y borrado individual del historial.
@@ -112,6 +113,7 @@ historial.
 | RF-25 | Seguridad local | Historial, diccionario, n-gramas y trazos se cifran en reposo con AES-GCM y una clave no exportable del Android Keystore; si el Keystore falla se conserva el texto plano para no perder datos, y el modo incógnito no guarda ni aprende nada |
 | RF-26 | Detalles de escritura | Los emojis recientes persisten; ⌫ justo después de una autocorrección la deshace (5 s); arrastrar sobre el espacio mueve el cursor; arrastrar sobre ⌫ borra palabras; mantener una entrada del historial la borra |
 | RF-27 | Diagnóstico | Ajustes muestra comprobaciones (INTERNET ausente, Keystore, IME activo, micrófono, rangos de ajustes, datos aprendidos) y un registro técnico en memoria que nunca guarda texto escrito, con acciones de copiar informe y limpiar |
+| RF-28 | Actualización | Con el ajuste activo se consulta la última release de GitHub al abrir la app, se compara la versión y, si hay una nueva, se descarga el APK a caché y se abre el instalador del sistema; nunca se instala en silencio. Excepción de red documentada: opt-in, solo a GitHub y sin enviar datos |
 
 ## 6. Matriz de ajustes
 
@@ -149,6 +151,7 @@ historial.
 | Aprender palabras | `learn_words` | Sí | Sí / No | Diccionario local que alimenta las sugerencias |
 | Aprender contexto | `learn_context` | Sí | Sí / No | N-gramas locales para predecir la siguiente palabra |
 | Modo incógnito | `incognito` | No | Sí / No | No guarda ni aprende nada de lo escrito |
+| Buscar actualizaciones | `check_updates` | Sí | Sí / No | Consulta GitHub al abrir la app (única red, opt-in) |
 | Límite del diccionario | `dictionary_limit` | 500 | 100–2000 (paso 100) | Palabras aprendidas máximas |
 | IA local | `ai` | Sí | Sí / No | Sugerencias + acciones de reescritura |
 | Motor de IA | `ai_engine` | Heurístico | Heurístico / Llama.cpp (no instalado) | Implementación usada |

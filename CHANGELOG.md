@@ -7,6 +7,7 @@ Versionado semántico.
 
 ### Mejorado
 
+- **Actualización desde GitHub**: consulta la última release, descarga el APK y abre el instalador del sistema (opt-in; única función de red, documentada).
 - **Diagnóstico integrado**: comprobaciones de salud (permiso de red, Keystore,
   IME activo, micrófono, rangos de ajustes, datos aprendidos) y registro técnico
   en memoria sin texto escrito, copiable desde ajustes.

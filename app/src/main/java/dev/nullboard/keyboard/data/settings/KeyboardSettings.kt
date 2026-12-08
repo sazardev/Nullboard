@@ -115,6 +115,7 @@ data class KeyboardSettings(
     val dictionaryLimit: Int = 500,
     val learnContext: Boolean = true,
     val incognito: Boolean = false,
+    val checkUpdates: Boolean = true,
 
     val aiEnabled: Boolean = true,
     val aiEngine: AiEngineChoice = AiEngineChoice.Heuristic,
