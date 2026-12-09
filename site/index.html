@@ -34,6 +34,15 @@
     .btn:hover { filter: brightness(1.08); }
     .shot { margin: 56px 0 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); }
     .shot img { display: block; width: 100%; height: auto; }
+    .kbd { margin-top: 52px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 10px; max-width: 560px; }
+    .kbd .strip { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 4px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+    .kbd .strip .icons { margin-left: auto; display: flex; gap: 14px; color: #f2f2f2; opacity: .85; font-style: normal; }
+    .kbd .row { display: flex; gap: 3px; margin-bottom: 3px; }
+    .kbd .k { flex: 1; height: 42px; display: flex; align-items: center; justify-content: center; background: var(--key); color: var(--text); border-radius: 10px; font-family: var(--mono); font-size: 14px; }
+    .kbd .k.s { background: #141414; color: #e0e0e0; }
+    .kbd .k.wide { flex: 1.3; }
+    .kbd .k.enter { flex: 1.4; background: var(--accent); color: #fff; }
+    .kbd .k.space { flex: 4.5; }
     section { padding: 64px 0; border-top: 1px solid var(--line); }
     h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 8px; }
     .sub { color: var(--muted); margin: 0 0 32px; max-width: 640px; }
@@ -74,9 +83,17 @@
           <a class="btn btn-primary" href="https://github.com/sazardev/Nullboard/releases/latest">Descargar APK</a>
           <a class="btn btn-ghost" href="https://github.com/sazardev/Nullboard">Ver el código</a>
         </div>
-        <figure class="shot">
-          <img src="https://raw.githubusercontent.com/sazardev/Nullboard/main/docs/images/keyboard.png" alt="Teclado Nullboard" loading="lazy">
-        </figure>
+        <div class="kbd" role="img" aria-label="Vista previa del teclado Nullboard">
+          <div class="strip">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span>hola</span><span>mundo</span>
+            <span class="icons"><b>✎</b><b>◷</b><b>✦</b></span>
+          </div>
+          <div class="row"><span class="k">q</span><span class="k">w</span><span class="k">e</span><span class="k">r</span><span class="k">t</span><span class="k">y</span><span class="k">u</span><span class="k">i</span><span class="k">o</span><span class="k">p</span></div>
+          <div class="row"><span class="k">a</span><span class="k">s</span><span class="k">d</span><span class="k">f</span><span class="k">g</span><span class="k">h</span><span class="k">j</span><span class="k">k</span><span class="k">l</span><span class="k">ñ</span></div>
+          <div class="row"><span class="k s">⇧</span><span class="k">z</span><span class="k">x</span><span class="k">c</span><span class="k">v</span><span class="k">b</span><span class="k">n</span><span class="k">m</span><span class="k s">⌫</span></div>
+          <div class="row"><span class="k s wide">?123</span><span class="k s">☺</span><span class="k s">◉</span><span class="k space">···</span><span class="k s">,</span><span class="k s">.</span><span class="k enter">↵</span></div>
+        </div>
       </section>
 
       <section id="funciones">
