@@ -36,6 +36,7 @@ class SettingsRepository(context: Context) {
     private fun load(): KeyboardSettings {
         val d = KeyboardSettings()
         return KeyboardSettings(
+            onboardingDone = prefs.getBoolean(KEY_ONBOARDING, d.onboardingDone),
             theme = enum(KEY_THEME, d.theme),
             followSystemTheme = prefs.getBoolean(KEY_SYSTEM_THEME, d.followSystemTheme),
             accent = enum(KEY_ACCENT, d.accent),
@@ -79,6 +80,7 @@ class SettingsRepository(context: Context) {
 
     private fun save(s: KeyboardSettings) {
         prefs.edit().apply {
+            putBoolean(KEY_ONBOARDING, s.onboardingDone)
             putString(KEY_THEME, s.theme.name)
             putBoolean(KEY_SYSTEM_THEME, s.followSystemTheme)
             putString(KEY_ACCENT, s.accent.name)
@@ -129,6 +131,7 @@ class SettingsRepository(context: Context) {
         const val PREFS_NAME = "nullboard_settings"
 
         const val KEY_THEME = "theme"
+        const val KEY_ONBOARDING = "onboarding_done"
         const val KEY_SYSTEM_THEME = "follow_system_theme"
         const val KEY_ACCENT = "accent"
         const val KEY_FONT = "font"

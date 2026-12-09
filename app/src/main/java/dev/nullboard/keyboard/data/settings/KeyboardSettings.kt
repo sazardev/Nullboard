@@ -77,6 +77,7 @@ enum class VoiceEngineChoice(val label: String) {
  * [SettingsRepository]. Nothing here ever leaves the device.
  */
 data class KeyboardSettings(
+    val onboardingDone: Boolean = false,
     val theme: KeyboardTheme = KeyboardTheme.MonoDark,
     val followSystemTheme: Boolean = false,
     val accent: AccentColor = AccentColor.NothingRed,

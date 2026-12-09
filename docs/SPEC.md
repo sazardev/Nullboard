@@ -99,7 +99,7 @@ historial.
 | RF-11 | Ajustes | Todos los de la matriz se aplican al instante y persisten entre arranques |
 | RF-12 | Feedback | Sonido y vibración independientes, con volumen e intensidad configurables |
 | RF-13 | Privacidad | Sin `INTERNET`; `allowBackup=false`; reglas de extracción vacías; el texto nunca se escribe en logs |
-| RF-14 | Onboarding | Tarjeta con «Activar teclado», «Elegir teclado» y «Permitir micrófono» |
+| RF-14 | Onboarding | Tarjeta guiada de primer arranque con 3 pasos y estado real: activar el teclado, seleccionarlo como entrada y micrófono opcional; se cierra con «Empezar» u «Omitir» y no vuelve a mostrarse (se recuerda en ajustes) |
 | RF-15 | Compatibilidad | Funciona de API 26 a 37.x; nunca ocupa la pantalla completa (no fullscreen IME); respeta modo oscuro/claro propio |
 | RF-16 | Modos de teclado | Normal, una mano izquierda/derecha (ancho 60–100 %), flotante arrastrable en horizontal y tableta con centrado, ancho completo o filas divididas |
 | RF-17 | Aprendizaje local | Aprende palabras al separar (espacio, enter, coma, punto) o al aceptar una sugerencia; deduplica sin distinguir mayúsculas, ordena por frecuencia, respeta el límite y se puede borrar |

@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +69,8 @@ import dev.nullboard.keyboard.ui.components.ActionRow
 import dev.nullboard.keyboard.ui.components.ChoiceRow
 import dev.nullboard.keyboard.ui.components.DotGlyph
 import dev.nullboard.keyboard.ui.components.InfoNote
+import dev.nullboard.keyboard.ui.components.NbIcon
+import dev.nullboard.keyboard.ui.components.NbIconView
 import dev.nullboard.keyboard.ui.components.SettingsGroup
 import dev.nullboard.keyboard.ui.components.SliderRow
 import dev.nullboard.keyboard.ui.components.ToggleRow
@@ -104,7 +109,13 @@ fun SettingsScreen(
         item {
             Header()
             Spacer(Modifier.height(18.dp))
-            SetupCard(micGranted = micGranted, onRequestMicPermission = onRequestMicPermission)
+            if (!settings.onboardingDone) {
+                SetupCard(
+                    micGranted = micGranted,
+                    onRequestMicPermission = onRequestMicPermission,
+                    onFinish = { settingsRepository.update { it.copy(onboardingDone = true) } },
+                )
+            }
         }
 
         item {
@@ -748,9 +759,19 @@ private fun RowScope.PreviewKey(key: KeyDef, settings: KeyboardSettings) {
 }
 
 @Composable
-private fun SetupCard(micGranted: Boolean, onRequestMicPermission: () -> Unit) {
+private fun SetupCard(
+    micGranted: Boolean,
+    onRequestMicPermission: () -> Unit,
+    onFinish: () -> Unit,
+) {
     val colors = LocalNullboardColors.current
     val context = LocalContext.current
+    val manager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    val enabled = manager.enabledInputMethodList.any { it.packageName == context.packageName }
+    val selected = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.DEFAULT_INPUT_METHOD,
+    )?.startsWith(context.packageName) == true
 
     Column(
         Modifier
@@ -759,33 +780,87 @@ private fun SetupCard(micGranted: Boolean, onRequestMicPermission: () -> Unit) {
             .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {
-        Text("Activar Nullboard", color = colors.keyText, fontSize = 16.sp)
+        Text("Bienvenido a Nullboard", color = colors.keyText, fontSize = 16.sp)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Añádelo como teclado del sistema y selecciónalo como entrada actual.",
+            "Tres pasos y listo. Todo se queda en tu dispositivo.",
             color = colors.mutedText,
             fontSize = 12.sp,
             lineHeight = 17.sp,
         )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton("Activar teclado", Modifier.weight(1f)) {
-                context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-            }
-            OutlineButton("Elegir teclado", Modifier.weight(1f)) {
-                runCatching {
-                    val manager =
-                        context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                    manager.showInputMethodPicker()
-                }
+        StepRow(
+            number = "1",
+            title = "Activar el teclado",
+            subtitle = if (enabled) "Activado" else "Añádelo como teclado del sistema",
+            done = enabled,
+            action = "Activar",
+        ) {
+            context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        }
+        StepRow(
+            number = "2",
+            title = "Elegirlo como entrada",
+            subtitle = if (selected) "Seleccionado" else "Elige Nullboard en el selector",
+            done = selected,
+            action = "Elegir",
+        ) {
+            runCatching { manager.showInputMethodPicker() }
+        }
+        StepRow(
+            number = "3",
+            title = "Micrófono (opcional)",
+            subtitle = if (micGranted) "Concedido" else "Solo para dictado, en el dispositivo",
+            done = micGranted,
+            action = if (micGranted) "Listo" else "Permitir",
+        ) {
+            if (!micGranted) onRequestMicPermission()
+        }
+        Spacer(Modifier.height(10.dp))
+        if (enabled && selected) {
+            OutlineButton("Empezar a usar Nullboard", Modifier.fillMaxWidth()) { onFinish() }
+        } else {
+            OutlineButton("Omitir por ahora", Modifier.fillMaxWidth()) { onFinish() }
+        }
+    }
+}
+
+@Composable
+private fun StepRow(
+    number: String,
+    title: String,
+    subtitle: String,
+    done: Boolean,
+    action: String,
+    onAction: () -> Unit,
+) {
+    val colors = LocalNullboardColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (done) colors.accent.copy(alpha = 0.15f) else Color.Transparent)
+                .border(1.dp, if (done) colors.accent else colors.border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) {
+                NbIconView(NbIcon.Check, colors.accent, size = 13.dp)
+            } else {
+                Text(number, color = colors.mutedText, fontSize = 11.sp)
             }
         }
-        if (!micGranted) {
-            Spacer(Modifier.height(10.dp))
-            OutlineButton("Permitir micrófono", Modifier.fillMaxWidth()) {
-                onRequestMicPermission()
-            }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = colors.keyText, fontSize = 14.sp)
+            Text(subtitle, color = colors.mutedText, fontSize = 11.sp, lineHeight = 15.sp)
         }
+        Spacer(Modifier.width(8.dp))
+        OutlineButton(action, onClick = onAction)
     }
 }
 

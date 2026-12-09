@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico.
 
+## [Unreleased]
+
+### Mejorado
+
+- **Onboarding de primer arranque**: pasos guiados con estado real del teclado y
+  del micrófono, cerrable y recordado.
+
 ## [0.2.2] - 2026-12-08
 
 ### Mejorado

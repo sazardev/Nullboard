@@ -37,6 +37,7 @@ enum class NbIcon {
     Close,
     Undo,
     ChevronRight,
+    Check,
 }
 
 @Composable
@@ -245,6 +246,11 @@ private fun DrawScope.drawIcon(icon: NbIcon, color: Color, stroke: Float) {
         NbIcon.ChevronRight -> {
             line(0.4f, 0.26f, 0.62f, 0.5f)
             line(0.62f, 0.5f, 0.4f, 0.74f)
+        }
+
+        NbIcon.Check -> {
+            line(0.22f, 0.52f, 0.42f, 0.72f)
+            line(0.42f, 0.72f, 0.8f, 0.3f)
         }
     }
 }
