@@ -36,7 +36,7 @@ class NullboardApp : Application() {
         AiEngineRegistry(
             heuristics = InputLanguage.entries.associateWith { language ->
                 HeuristicAiEngine(
-                    vocabulary = LanguageWords.words(language),
+                    vocabulary = LanguageWords.load(this@NullboardApp, language),
                     history = { historyRepository.entries.value.map { it.text } },
                     learned = { userDictionaryRepository.entries.value.map { it.word } },
                     extraCandidates = when (language) {

@@ -1,5 +1,6 @@
 package dev.nullboard.keyboard.language
 
+import android.content.Context
 import dev.nullboard.keyboard.data.settings.InputLanguage
 
 /**
@@ -148,5 +149,21 @@ object LanguageWords {
         InputLanguage.Japanese -> japanese
         InputLanguage.Chinese -> chinese
         InputLanguage.Korean -> korean
+    }
+
+    /**
+     * Curated starter list plus the bundled large word bank (assets), when the
+     * language has one. Spanish and English ship tens of thousands of words.
+     */
+    fun load(context: Context, language: InputLanguage): List<String> {
+        val asset = when (language) {
+            InputLanguage.Spanish -> "words/es.txt"
+            InputLanguage.English -> "words/en.txt"
+            else -> return words(language)
+        }
+        val fromAsset = runCatching {
+            context.assets.open(asset).bufferedReader().use { it.readLines() }
+        }.getOrDefault(emptyList())
+        return (fromAsset + words(language)).distinct()
     }
 }
