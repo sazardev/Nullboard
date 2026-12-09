@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico.
 
+## [0.2.4] - 2026-12-08
+
+### Añadido
+
+- Web oficial en `site/`, desplegada en Cloudflare en `nullboard.sazardev.stream`,
+  con vista previa del teclado construida con los tokens de la app.
+
 ## [0.2.3] - 2026-12-08
 
 ### Mejorado

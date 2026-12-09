@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Versión del documento | 0.2 |
-| Estado | v0.2.3 implementada |
+| Estado | v0.2.4 implementada |
 | Plataforma | Android 8.0+ (API 26), compilada contra API 37.1 |
 | Paquete | `dev.nullboard.keyboard` |
 | Licencia | Apache-2.0 |
