@@ -3,7 +3,7 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico.
 
-## [Unreleased]
+## [0.2.3] - 2026-12-08
 
 ### Mejorado
 
@@ -11,6 +11,9 @@ Versionado semántico.
   del micrófono, cerrable y recordado.
 - **Bancos de palabras ampliados** también para francés (220 000) e italiano
   (89 000), además de español e inglés.
+- **Rendimiento**: vocabulario ordenado con búsqueda binaria en sugerencias y
+  comprobación de palabras; el índice por letra inicial solo se crea si se usa el
+  corrector.
 
 ## [0.2.2] - 2026-12-08
 
