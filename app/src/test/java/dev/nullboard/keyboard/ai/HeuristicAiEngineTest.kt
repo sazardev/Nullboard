@@ -139,6 +139,16 @@ class HeuristicAiEngineTest {
     }
 
     @Test
+    fun `finds prefix matches in a sorted vocabulary`() {
+        val engine = HeuristicAiEngine(
+            vocabulary = listOf("zorro", "casa", "camino", "cama", "ca"),
+            history = { emptyList() },
+        )
+
+        assertEquals(listOf("cama", "camino", "casa"), engine.suggestions("ca", limit = 5))
+    }
+
+    @Test
     fun `rewrites sentence case`() {
         assertEquals(
             "Hola mundo",

@@ -22,11 +22,13 @@ class HeuristicAiEngine(
     override val displayName: String = "Heurístico offline"
     override val isAvailable: Boolean = true
 
-    private val vocabularyByInitial: Map<Char, List<String>> =
-        vocabulary.filter { it.isNotEmpty() }.groupBy { it.first().lowercaseChar() }
+    private val sortedVocabulary: List<String> =
+        vocabulary.filter { it.isNotEmpty() }.sortedWith(String.CASE_INSENSITIVE_ORDER)
 
-    private val vocabularyLower: Set<String> =
-        vocabulary.filter { it.isNotEmpty() }.mapTo(HashSet()) { it.lowercase() }
+    /** Only built when autocorrection needs same-initial candidates. */
+    private val vocabularyByInitial: Map<Char, List<String>> by lazy {
+        vocabulary.filter { it.isNotEmpty() }.groupBy { it.first().lowercaseChar() }
+    }
 
     override fun suggestions(textBeforeCursor: String, limit: Int): List<String> {
         val prefix = currentWord(textBeforeCursor)
@@ -43,7 +45,7 @@ class HeuristicAiEngine(
         val matches = sequence {
             yieldAll(learned())
             yieldAll(historyWords())
-            yieldAll(vocabularyByInitial[prefix.first().lowercaseChar()].orEmpty())
+            yieldAll(vocabularyMatches(prefix))
         }
             .filter { it.isNotEmpty() }
             .filter { it.startsWith(prefix, ignoreCase = true) && !it.equals(prefix, ignoreCase = true) }
@@ -53,8 +55,10 @@ class HeuristicAiEngine(
     }
 
     override fun isKnownWord(word: String): Boolean {
-        val lower = word.lowercase()
-        return lower in vocabularyLower ||
+        val index = lowerBound(word)
+        val inVocabulary = index < sortedVocabulary.size &&
+            sortedVocabulary[index].equals(word, ignoreCase = true)
+        return inVocabulary ||
             learned().any { it.equals(word, ignoreCase = true) } ||
             historyWords().any { it.equals(word, ignoreCase = true) }
     }
@@ -117,6 +121,31 @@ class HeuristicAiEngine(
 
     private fun currentWord(text: String): String =
         text.takeLastWhile { it.isLetter() || it == '\'' || it == '-' }
+
+    /** Words starting with [prefix], found with binary search on the sorted list. */
+    private fun vocabularyMatches(prefix: String): Sequence<String> = sequence {
+        var index = lowerBound(prefix)
+        while (index < sortedVocabulary.size) {
+            val word = sortedVocabulary[index]
+            if (!word.startsWith(prefix, ignoreCase = true)) break
+            yield(word)
+            index++
+        }
+    }
+
+    private fun lowerBound(target: String): Int {
+        var low = 0
+        var high = sortedVocabulary.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (sortedVocabulary[mid].compareTo(target, ignoreCase = true) < 0) {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        return low
+    }
 
     private fun historyWords(): List<String> =
         history()
