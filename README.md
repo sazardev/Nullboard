@@ -41,7 +41,7 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
 - **Idiomas de entrada**: español, inglés, francés, italiano, japonés (kana +
   conversión a kanji por diccionario), chino (pinyin → hanzi básico) y coreano
   (composición de hangul), cada uno con su vocabulario y acentos.
-- **Diccionarios enormes** para español (56 000 palabras) e inglés (102 000) empaquetados en el APK, que alimentan sugerencias y corrección.
+- **Diccionarios enormes** empaquetados en el APK: español (56 000), inglés (102 000), francés (220 000) e italiano (89 000) palabras, que alimentan sugerencias y corrección.
 - **IA local que aprende**: modelo de n-gramas en el dispositivo (palabras,
   pares y tríos) que mejora la predicción de la siguiente palabra y se puede
   borrar desde ajustes.

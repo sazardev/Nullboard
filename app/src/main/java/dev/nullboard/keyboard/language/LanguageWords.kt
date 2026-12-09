@@ -159,6 +159,8 @@ object LanguageWords {
         val asset = when (language) {
             InputLanguage.Spanish -> "words/es.txt"
             InputLanguage.English -> "words/en.txt"
+            InputLanguage.French -> "words/fr.txt"
+            InputLanguage.Italian -> "words/it.txt"
             else -> return words(language)
         }
         val fromAsset = runCatching {

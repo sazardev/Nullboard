@@ -9,6 +9,8 @@ Versionado semántico.
 
 - **Onboarding de primer arranque**: pasos guiados con estado real del teclado y
   del micrófono, cerrable y recordado.
+- **Bancos de palabras ampliados** también para francés (220 000) e italiano
+  (89 000), además de español e inglés.
 
 ## [0.2.2] - 2026-12-08
 
