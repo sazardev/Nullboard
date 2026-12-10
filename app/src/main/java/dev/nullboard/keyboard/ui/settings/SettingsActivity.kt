@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import dev.nullboard.keyboard.NullboardApp
 import dev.nullboard.keyboard.ui.theme.NullboardTheme
 import dev.nullboard.keyboard.ui.theme.effectiveKeyboardTheme
+import java.util.Locale
 
 class SettingsActivity : ComponentActivity() {
 
@@ -31,6 +32,8 @@ class SettingsActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
         val app = application as NullboardApp
+        // Read outside Compose: configuration locales are not observable state.
+        val systemLocale = resources.configuration.locales[0] ?: Locale.getDefault()
         setContent {
             val settings by app.settingsRepository.settings.collectAsState()
             NullboardTheme(theme = effectiveKeyboardTheme(settings), accent = settings.accent) {
@@ -44,6 +47,7 @@ class SettingsActivity : ComponentActivity() {
                     onRequestMicPermission = {
                         micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     },
+                    systemLocale = systemLocale,
                 )
             }
         }

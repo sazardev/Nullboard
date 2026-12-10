@@ -2,6 +2,7 @@ package dev.nullboard.keyboard.data.history
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nullboard.keyboard.data.persistence.DebouncedWriter
 import dev.nullboard.keyboard.data.security.LocalVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,8 @@ class HistoryRepository(context: Context) {
 
     private val vault = LocalVault()
 
+    private val writer = DebouncedWriter()
+
     private val _entries = MutableStateFlow(load())
     val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
 
@@ -31,38 +34,65 @@ class HistoryRepository(context: Context) {
             .take(MAX_EMOJI_RECENTS)
         if (next == _emojiRecents.value) return
         _emojiRecents.value = next
-        prefs.edit()
-            .putString(KEY_EMOJI_RECENTS, vault.seal(JSONArray(next).toString()))
-            .apply()
+        schedulePersist()
     }
 
-    fun add(text: String, kind: HistoryKind, limit: Int) {
+    fun add(text: String, kind: HistoryKind, limit: Int, pinned: Boolean = false) {
         val clean = text.trim()
         if (clean.isEmpty() || limit <= 0) return
 
+        val now = System.currentTimeMillis()
         val previous = _entries.value
+        val duplicate = previous.firstOrNull { it.text == clean && it.kind == kind }
         val withoutDuplicate = previous.filterNot { it.text == clean && it.kind == kind }
         val entry = HistoryEntry(
-            id = System.currentTimeMillis(),
+            id = now,
             text = clean,
             kind = kind,
-            timestamp = System.currentTimeMillis(),
+            timestamp = now,
+            pinned = pinned || (duplicate?.pinned == true),
         )
-        val next = (listOf(entry) + withoutDuplicate).take(limit)
-        _entries.value = next
-        persist(next)
+        _entries.value = HistoryOrdering.order(listOf(entry) + withoutDuplicate, limit)
+        schedulePersist()
+    }
+
+    fun togglePin(id: Long) {
+        val next = _entries.value.map { entry ->
+            if (entry.id == id) entry.copy(pinned = !entry.pinned) else entry
+        }
+        if (next == _entries.value) return
+        _entries.value = HistoryOrdering.order(next, _entries.value.size)
+        schedulePersist()
     }
 
     fun remove(id: Long) {
         val next = _entries.value.filterNot { it.id == id }
         _entries.value = next
-        persist(next)
+        schedulePersist()
     }
 
     fun clear() {
+        writer.cancelPending()
         _entries.value = emptyList()
         _emojiRecents.value = emptyList()
         prefs.edit().clear().apply()
+    }
+
+    /** Persists the pending snapshot now (called when the IME detaches). */
+    fun flush() = writer.flush { persistAll() }
+
+    private fun schedulePersist() {
+        writer.schedule { persistAll() }
+    }
+
+    private fun persistAll() {
+        persist(_entries.value)
+        prefs.edit()
+            .putString(
+                KEY_EMOJI_RECENTS,
+                vault.seal(JSONArray(_emojiRecents.value).toString()),
+            )
+            .apply()
     }
 
     private fun load(): List<HistoryEntry> {
@@ -80,6 +110,7 @@ class HistoryRepository(context: Context) {
                                 HistoryKind.valueOf(item.getString("kind"))
                             }.getOrDefault(HistoryKind.Typed),
                             timestamp = item.optLong("timestamp"),
+                            pinned = item.optBoolean("pinned", false),
                         ),
                     )
                 }
@@ -104,6 +135,7 @@ class HistoryRepository(context: Context) {
                     put("text", entry.text)
                     put("kind", entry.kind.name)
                     put("timestamp", entry.timestamp)
+                    put("pinned", entry.pinned)
                 },
             )
         }

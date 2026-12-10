@@ -2,6 +2,7 @@ package dev.nullboard.keyboard.data.learning
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nullboard.keyboard.data.persistence.DebouncedWriter
 import dev.nullboard.keyboard.data.security.LocalVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,24 +21,44 @@ class NgramRepository(context: Context) {
 
     private val vault = LocalVault()
 
+    private val writer = DebouncedWriter()
+
     private val _entries = MutableStateFlow(load())
     val entries: StateFlow<List<NgramEntry>> = _entries.asStateFlow()
+
+    @Volatile
+    private var index: Map<List<String>, List<String>> = NgramModel.index(_entries.value)
 
     fun learn(context: List<String>, word: String) {
         val next = NgramModel.learn(_entries.value, context, word, MAX_ENTRIES)
         if (next == _entries.value) return
         _entries.value = next
-        persist(next)
+        index = NgramModel.index(next)
+        // Deferred and coalesced: encrypting the whole model on every word
+        // used to block the IME thread while typing.
+        writer.schedule { persist(_entries.value) }
     }
 
-    fun next(context: List<String>, limit: Int): List<String> =
-        NgramModel.next(_entries.value, context, limit)
+    fun next(context: List<String>, limit: Int): List<String> {
+        if (limit <= 0) return emptyList()
+        val clean = context.takeLast(NgramModel.MAX_CONTEXT).map { it.lowercase() }
+        for (size in clean.size downTo 1) {
+            val matches = index[clean.takeLast(size)]
+            if (!matches.isNullOrEmpty()) return matches.take(limit)
+        }
+        return emptyList()
+    }
+
+    /** Persists the pending snapshot now (called when the IME detaches). */
+    fun flush() = writer.flush { persist(_entries.value) }
 
     fun topWords(limit: Int): List<Pair<String, Int>> =
         NgramModel.topWords(_entries.value, limit)
 
     fun clear() {
+        writer.cancelPending()
         _entries.value = emptyList()
+        index = emptyMap()
         prefs.edit().clear().apply()
     }
 

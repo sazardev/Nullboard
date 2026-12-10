@@ -1,7 +1,6 @@
 package dev.nullboard.keyboard.ui.keyboard
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -58,8 +57,8 @@ fun KeyView(
     onCursorMove: (Int) -> Unit = {},
     onDeleteWord: () -> Unit = {},
 ) {
-    val shape = keyShape(settings.keyShape)
-    val fontFamily = keyboardFontFamily(settings.font)
+    val shape = remember(settings.keyShape) { keyShape(settings.keyShape) }
+    val fontFamily = remember(settings.font) { keyboardFontFamily(settings.font) }
     val isSpecial = key.type != KeyType.Character
     var pressed by remember(key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -216,24 +215,16 @@ fun KeyView(
 
     Box(
         modifier = modifier
-            .padding(horizontal = settings.keySpacingDp.dp, vertical = 2.dp)
+            .padding(
+                horizontal = settings.keySpacingDp.dp,
+                vertical = (settings.keyVerticalSpacingDp / 2f).dp,
+            )
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .clip(shape)
             .background(background)
-            .then(
-                if (settings.showKeyBorders && key.type != KeyType.Enter) {
-                    Modifier.border(
-                        1.dp,
-                        if (pressed) colors.accent else colors.border.copy(alpha = 0.55f),
-                        shape,
-                    )
-                } else {
-                    Modifier
-                },
-            )
             .then(gestureModifier),
         contentAlignment = Alignment.Center,
     ) {

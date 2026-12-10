@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nullboard.keyboard.ui.components.NbIcon
 import dev.nullboard.keyboard.ui.components.NbIconView
+import dev.nullboard.keyboard.ui.localization.LocalAppStrings
 import dev.nullboard.keyboard.ui.theme.NullboardColors
 
 @Composable
@@ -41,20 +42,25 @@ fun EmojiPicker(
     colors: NullboardColors,
     fontFamily: FontFamily,
     recents: List<String>,
+    suggested: List<String> = emptyList(),
     onEmoji: (String) -> Unit,
     onDelete: () -> Unit,
     onLetters: () -> Unit,
     onSpace: () -> Unit,
     onEnter: () -> Unit,
 ) {
-    var categoryIndex by remember { mutableStateOf(0) }
-    val categories = remember(recents) {
+    // Select by category name: Recents/Suggested appear and disappear, which
+    // would silently shift a numeric index to a different category.
+    var selectedName by remember { mutableStateOf<String?>(null) }
+    val categories = remember(recents, suggested) {
         buildList {
+            if (suggested.isNotEmpty()) add(EmojiCategory("Sugeridos", suggested))
             if (recents.isNotEmpty()) add(EmojiCategory("Recientes", recents))
             addAll(EmojiData.categories)
         }
     }
-    val index = categoryIndex.coerceIn(0, categories.lastIndex)
+    val index = categories.indexOfFirst { it.name == selectedName }
+        .takeIf { it >= 0 } ?: 0
 
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -73,11 +79,11 @@ fun EmojiPicker(
                         .then(
                             if (selected) Modifier.background(colors.accent) else Modifier,
                         )
-                        .clickable { categoryIndex = itemIndex }
+                        .clickable { selectedName = category.name }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = category.name,
+                        text = LocalAppStrings.current.emojiCategory(category.name),
                         color = if (selected) selectedText else colors.mutedText,
                         fontFamily = fontFamily,
                         fontSize = 11.sp,

@@ -35,6 +35,15 @@ object LanguageWords {
         "leer", "comer", "beber", "dormir", "trabajar", "jugar", "pensar",
         "sentir", "mirar", "escuchar", "entender", "aprender", "abrir", "cerrar",
         "vivir", "amar", "querer", "deber", "poder", "minuto", "segundo", "momento",
+        // Everyday phrases and words a Spanish keyboard should finish first.
+        "buenos días", "muchas gracias", "feliz cumpleaños", "cómo estás",
+        "hasta luego", "buen provecho", "de nada", "con permiso", "por cierto",
+        "sin embargo", "además", "mientras", "aunque", "ojalá", "a veces",
+        "hambre", "sed", "cansado", "cansada", "contento", "contenta",
+        "enfadado", "preocupado", "seguro", "listo", "temprano", "pronto",
+        "después", "ahora mismo", "aquí", "ahí", "allí", "cerca", "lejos",
+        "dentro", "fuera", "encima", "debajo", "siempre", "nunca", "ya voy",
+        "tengo que", "voy a", "hay que", "se me", "da igual", "claro que sí",
     )
 
     private val english = listOf(
@@ -152,8 +161,9 @@ object LanguageWords {
     }
 
     /**
-     * Curated starter list plus the bundled large word bank (assets), when the
-     * language has one. Spanish and English ship tens of thousands of words.
+     * Curated starter list first (most common words), then the bundled large
+     * word bank (assets), when the language has one. The engine ranks by list
+     * position, so "amor" must beat obscure alphabetical neighbours.
      */
     fun load(context: Context, language: InputLanguage): List<String> {
         val asset = when (language) {
@@ -166,6 +176,6 @@ object LanguageWords {
         val fromAsset = runCatching {
             context.assets.open(asset).bufferedReader().use { it.readLines() }
         }.getOrDefault(emptyList())
-        return (fromAsset + words(language)).distinct()
+        return (words(language) + fromAsset).distinct()
     }
 }

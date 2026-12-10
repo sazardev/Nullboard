@@ -44,9 +44,9 @@ class SettingsRepository(context: Context) {
             keyShape = enum(KEY_SHAPE, d.keyShape),
             keyHeightDp = prefs.getInt(KEY_HEIGHT, d.keyHeightDp),
             fontSizeSp = prefs.getInt(KEY_FONT_SIZE, d.fontSizeSp),
-            showKeyBorders = prefs.getBoolean(KEY_BORDERS, d.showKeyBorders),
             numberRow = prefs.getBoolean(KEY_NUMBER_ROW, d.numberRow),
             keySpacingDp = prefs.getInt(KEY_SPACING, d.keySpacingDp),
+            keyVerticalSpacingDp = prefs.getInt(KEY_VERTICAL_SPACING, d.keyVerticalSpacingDp),
             keyboardMode = enum(KEY_MODE, d.keyboardMode),
             keyboardWidthPercent = prefs.getInt(KEY_WIDTH, d.keyboardWidthPercent),
             tabletLayout = enum(KEY_TABLET, d.tabletLayout),
@@ -56,6 +56,7 @@ class SettingsRepository(context: Context) {
             hapticStrength = prefs.getInt(KEY_HAPTIC_STRENGTH, d.hapticStrength),
             layout = enum(KEY_LAYOUT, d.layout),
             inputLanguage = enum(KEY_LANGUAGE, d.inputLanguage),
+            uiLanguage = enum(KEY_UI_LANGUAGE, d.uiLanguage),
             showSuggestions = prefs.getBoolean(KEY_SUGGESTIONS, d.showSuggestions),
             suggestionCount = prefs.getInt(KEY_SUGGESTION_COUNT, d.suggestionCount),
             autoCapitalize = prefs.getBoolean(KEY_AUTO_CAPS, d.autoCapitalize),
@@ -88,9 +89,9 @@ class SettingsRepository(context: Context) {
             putString(KEY_SHAPE, s.keyShape.name)
             putInt(KEY_HEIGHT, s.keyHeightDp)
             putInt(KEY_FONT_SIZE, s.fontSizeSp)
-            putBoolean(KEY_BORDERS, s.showKeyBorders)
             putBoolean(KEY_NUMBER_ROW, s.numberRow)
             putInt(KEY_SPACING, s.keySpacingDp)
+            putInt(KEY_VERTICAL_SPACING, s.keyVerticalSpacingDp)
             putString(KEY_MODE, s.keyboardMode.name)
             putInt(KEY_WIDTH, s.keyboardWidthPercent)
             putString(KEY_TABLET, s.tabletLayout.name)
@@ -100,6 +101,7 @@ class SettingsRepository(context: Context) {
             putInt(KEY_HAPTIC_STRENGTH, s.hapticStrength)
             putString(KEY_LAYOUT, s.layout.name)
             putString(KEY_LANGUAGE, s.inputLanguage.name)
+            putString(KEY_UI_LANGUAGE, s.uiLanguage.name)
             putBoolean(KEY_SUGGESTIONS, s.showSuggestions)
             putInt(KEY_SUGGESTION_COUNT, s.suggestionCount)
             putBoolean(KEY_AUTO_CAPS, s.autoCapitalize)
@@ -138,7 +140,7 @@ class SettingsRepository(context: Context) {
         const val KEY_SHAPE = "key_shape"
         const val KEY_HEIGHT = "key_height"
         const val KEY_FONT_SIZE = "font_size"
-        const val KEY_BORDERS = "key_borders"
+        const val KEY_VERTICAL_SPACING = "key_vertical_spacing"
         const val KEY_NUMBER_ROW = "number_row"
         const val KEY_SPACING = "key_spacing"
         const val KEY_MODE = "keyboard_mode"
@@ -150,6 +152,7 @@ class SettingsRepository(context: Context) {
         const val KEY_HAPTIC_STRENGTH = "haptic_strength"
         const val KEY_LAYOUT = "layout"
         const val KEY_LANGUAGE = "input_language"
+        const val KEY_UI_LANGUAGE = "ui_language"
         const val KEY_SUGGESTIONS = "suggestions"
         const val KEY_SUGGESTION_COUNT = "suggestion_count"
         const val KEY_AUTO_CAPS = "auto_caps"

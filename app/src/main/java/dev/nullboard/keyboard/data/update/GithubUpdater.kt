@@ -12,6 +12,31 @@ import org.json.JSONObject
 
 data class UpdateInfo(val version: String, val apkUrl: String, val notes: String)
 
+/** Semantic-ish version ordering that tolerates "v1.2", "1.2.3-beta", etc. */
+object VersionComparator {
+
+    fun compare(a: String, b: String): Int {
+        val left = parse(a)
+        val right = parse(b)
+        for (i in 0 until maxOf(left.size, right.size)) {
+            val diff = left.getOrElse(i) { 0 } - right.getOrElse(i) { 0 }
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
+    fun isNewer(remote: String, current: String): Boolean = compare(remote, current) > 0
+
+    private fun parse(version: String): List<Int> {
+        val core = version.trim().trimStart('v', 'V')
+            .substringBefore('-').substringBefore('+')
+        if (core.isEmpty()) return listOf(0)
+        return core.split('.').map { segment ->
+            segment.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+        }
+    }
+}
+
 /**
  * Checks GitHub Releases for a newer Nullboard APK and downloads it.
  * Only runs when the user enables updates; the app stays fully offline by
@@ -23,7 +48,8 @@ class GithubUpdater(private val context: Context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }.getOrDefault("")
 
-    fun isNewer(remote: String): Boolean = compare(remote, currentVersion()) > 0
+    fun isNewer(remote: String): Boolean =
+        VersionComparator.isNewer(remote, currentVersion())
 
     suspend fun latest(): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
@@ -34,6 +60,7 @@ class GithubUpdater(private val context: Context) {
                 setRequestProperty("User-Agent", "Nullboard-Updater")
             }
             try {
+                if (connection.responseCode !in 200..299) return@runCatching null
                 val json = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
                 val version = json.getString("tag_name").removePrefix("v")
                 val assets = json.getJSONArray("assets")
@@ -56,20 +83,36 @@ class GithubUpdater(private val context: Context) {
         runCatching {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val file = File(dir, "Nullboard-${info.version}.apk")
+            // Download beside the target and rename atomically: a partial or
+            // error-page body must never be handed to the installer.
+            val part = File(dir, "Nullboard-${info.version}.apk.part")
+            part.delete()
             val connection = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10000
                 readTimeout = 30000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "Nullboard-Updater")
             }
-            try {
+            val downloaded = try {
+                if (connection.responseCode !in 200..299) return@runCatching null
+                val expected = connection.contentLengthLong
+                var copied = 0L
                 connection.inputStream.use { input ->
-                    file.outputStream().use { output -> input.copyTo(output) }
+                    part.outputStream().use { output -> copied = input.copyTo(output) }
                 }
+                if (expected > 0 && copied != expected) {
+                    part.delete()
+                    return@runCatching null
+                }
+                if (!part.renameTo(file)) {
+                    part.delete()
+                    return@runCatching null
+                }
+                file
             } finally {
                 connection.disconnect()
             }
-            file
+            downloaded
         }.getOrNull()
     }
 
@@ -79,16 +122,6 @@ class GithubUpdater(private val context: Context) {
             .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
-    }
-
-    private fun compare(a: String, b: String): Int {
-        val left = a.split(".").map { it.toIntOrNull() ?: 0 }
-        val right = b.split(".").map { it.toIntOrNull() ?: 0 }
-        for (i in 0 until maxOf(left.size, right.size)) {
-            val diff = left.getOrElse(i) { 0 } - right.getOrElse(i) { 0 }
-            if (diff != 0) return diff
-        }
-        return 0
     }
 
     private companion object {

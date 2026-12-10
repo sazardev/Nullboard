@@ -2,7 +2,6 @@ package dev.nullboard.keyboard.ui.keyboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -28,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +63,9 @@ import dev.nullboard.keyboard.ui.components.DotGlyph
 import dev.nullboard.keyboard.ui.components.NbIcon
 import dev.nullboard.keyboard.ui.components.NbIconView
 import dev.nullboard.keyboard.ui.emoji.EmojiPicker
+import dev.nullboard.keyboard.ui.localization.AppStrings
+import dev.nullboard.keyboard.ui.localization.LocalAppStrings
+import java.util.Locale
 import dev.nullboard.keyboard.ui.handwriting.HandwritingPad
 import dev.nullboard.keyboard.ui.theme.NullboardColors
 import dev.nullboard.keyboard.ui.theme.keyboardFontFamily
@@ -75,7 +78,7 @@ private val TabletMaxWidth = 840.dp
 private val SplitMaxWidth = 1000.dp
 
 @Composable
-fun KeyboardRoot(controller: KeyboardController) {
+fun KeyboardRoot(controller: KeyboardController, systemLocale: Locale = Locale.getDefault()) {
     val settings by controller.settings.collectAsState()
     val inkTemplates by controller.inkTemplateEntries.collectAsState()
     val emojiRecents by controller.emojiRecents.collectAsState()
@@ -92,6 +95,11 @@ fun KeyboardRoot(controller: KeyboardController) {
         }
     }
 
+    val strings = remember(settings.uiLanguage, systemLocale) {
+        AppStrings.resolve(settings.uiLanguage, systemLocale)
+    }
+
+    CompositionLocalProvider(LocalAppStrings provides strings) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -144,7 +152,6 @@ fun KeyboardRoot(controller: KeyboardController) {
                                 Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(colors.surface)
-                                    .border(1.dp, colors.border, RoundedCornerShape(20.dp))
                                     .padding(horizontal = 2.dp)
                             } else {
                                 Modifier
@@ -172,6 +179,7 @@ fun KeyboardRoot(controller: KeyboardController) {
                             colors = colors,
                             fontFamily = fontFamily,
                             recents = emojiRecents,
+                            suggested = controller.emojiSuggestions,
                             onEmoji = controller::commitEmoji,
                             onDelete = { controller.onKey(Keys.Backspace) },
                             onLetters = { controller.page = SymbolPage.Letters },
@@ -190,6 +198,7 @@ fun KeyboardRoot(controller: KeyboardController) {
                 }
             }
         }
+    }
     }
 }
 
@@ -224,19 +233,28 @@ private fun KeyboardKeys(
     colors: NullboardColors,
     isTablet: Boolean,
 ) {
-    val rows = when (controller.page) {
-        SymbolPage.Letters -> when (settings.inputLanguage) {
-            InputLanguage.Japanese -> KeyboardLayouts.kana()
-            InputLanguage.Korean -> KeyboardLayouts.hangul()
-            else -> buildList {
-                if (settings.numberRow) add(KeyboardLayouts.numberRow())
-                addAll(KeyboardLayouts.letters(settings.layout, settings.inputLanguage))
+    // Layouts are static per page/language: rebuild only when they change,
+    // not on every keystroke-driven recomposition.
+    val rows = remember(
+        controller.page,
+        settings.inputLanguage,
+        settings.layout,
+        settings.numberRow,
+    ) {
+        when (controller.page) {
+            SymbolPage.Letters -> when (settings.inputLanguage) {
+                InputLanguage.Japanese -> KeyboardLayouts.kana()
+                InputLanguage.Korean -> KeyboardLayouts.hangul()
+                else -> buildList {
+                    if (settings.numberRow) add(KeyboardLayouts.numberRow())
+                    addAll(KeyboardLayouts.letters(settings.layout, settings.inputLanguage))
+                }
             }
-        }
 
-        SymbolPage.Symbols1 -> KeyboardLayouts.symbols(secondPage = false)
-        SymbolPage.Symbols2 -> KeyboardLayouts.symbols(secondPage = true)
-        SymbolPage.Emoji -> emptyList()
+            SymbolPage.Symbols1 -> KeyboardLayouts.symbols(secondPage = false)
+            SymbolPage.Symbols2 -> KeyboardLayouts.symbols(secondPage = true)
+            SymbolPage.Emoji -> emptyList()
+        }
     }
     val split = isTablet &&
         settings.tabletLayout == TabletLayout.Split &&
@@ -394,20 +412,26 @@ private fun RowScope.KeyCell(
     settings: KeyboardSettings,
     colors: NullboardColors,
 ) {
+    // Stable callbacks keep KeyView skippable when only its label state changes.
+    val onPress = remember(controller) { controller::onKey }
+    val onLongPress = remember(controller) { controller::showVariants }
+    val onRepeat = remember(controller) { controller::repeatKey }
+    val onCursorMove = remember(controller) { controller::moveCursor }
+    val onDeleteWord = remember(controller) { controller::deleteWord }
     KeyView(
         key = key,
         settings = settings,
         colors = colors,
         shiftActive = controller.shiftActive,
         listening = controller.listening,
-        onPress = controller::onKey,
-        onLongPress = controller::showVariants,
-        onRepeat = controller::repeatKey,
+        onPress = onPress,
+        onLongPress = onLongPress,
+        onRepeat = onRepeat,
         modifier = Modifier
             .weight(key.weight)
             .fillMaxHeight(),
-        onCursorMove = controller::moveCursor,
-        onDeleteWord = controller::deleteWord,
+        onCursorMove = onCursorMove,
+        onDeleteWord = onDeleteWord,
     )
 }
 
@@ -441,11 +465,12 @@ private fun SuggestionStrip(
     fontFamily: FontFamily,
     incognito: Boolean,
 ) {
+    val strings = LocalAppStrings.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val status = controller.message
         if (controller.listening || status != null) {
             Text(
-                text = status ?: controller.voicePartial.ifBlank { "Escuchando…" },
+                text = status ?: controller.voicePartial.ifBlank { strings.listening },
                 color = if (status != null) colors.accent else colors.keyText,
                 fontFamily = fontFamily,
                 fontSize = 13.sp,
@@ -477,6 +502,11 @@ private fun SuggestionStrip(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                items(controller.emojiSuggestions, key = { "emoji-$it" }) { emoji ->
+                    StripChip(emoji, colors, fontFamily) {
+                        controller.commitEmoji(emoji)
+                    }
+                }
                 items(controller.suggestions) { suggestion ->
                     StripChip(suggestion, colors, fontFamily) {
                         controller.applySuggestion(suggestion)
@@ -521,6 +551,7 @@ private fun HistoryStrip(
     colors: NullboardColors,
     fontFamily: FontFamily,
 ) {
+    val strings = LocalAppStrings.current
     val entries by controller.historyEntries.collectAsState()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
@@ -529,24 +560,33 @@ private fun HistoryStrip(
         ) {
             item {
                 if (!controller.clipboardText.isNullOrBlank()) {
-                    StripChip("Pegar", colors, fontFamily, leadingIcon = NbIcon.Clipboard) {
+                    StripChip(strings.paste, colors, fontFamily, leadingIcon = NbIcon.Clipboard) {
                         controller.pasteClipboard()
+                    }
+                }
+            }
+            item {
+                if (!controller.clipboardText.isNullOrBlank()) {
+                    StripChip(strings.saveClip, colors, fontFamily, leadingIcon = NbIcon.Clipboard) {
+                        controller.saveCurrentClipboard()
                     }
                 }
             }
             items(entries, key = { it.id }) { entry ->
                 StripChip(
-                    text = entry.text.take(28),
+                    text = (if (entry.pinned) "📌 " else "") + entry.text.take(28),
                     colors = colors,
                     fontFamily = fontFamily,
                     onClick = { controller.insertHistory(entry.text) },
-                    onLongClick = { controller.removeHistory(entry.id) },
+                    // Long-press pins/unpins (saved clips survive the limit);
+                    // the trash icon clears the whole strip.
+                    onLongClick = { controller.togglePinHistory(entry.id) },
                 )
             }
             if (entries.isEmpty() && controller.clipboardText.isNullOrBlank()) {
                 item {
                     Text(
-                        "Historial vacío",
+                        strings.historyEmpty,
                         color = colors.mutedText,
                         fontFamily = fontFamily,
                         fontSize = 12.sp,
@@ -565,6 +605,7 @@ private fun AiStrip(
     colors: NullboardColors,
     fontFamily: FontFamily,
 ) {
+    val strings = LocalAppStrings.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
             modifier = Modifier.weight(1f),
@@ -575,6 +616,14 @@ private fun AiStrip(
                     controller.applyRewrite(action)
                 }
             }
+            item { StripChip(strings.copy, colors, fontFamily) { controller.copySelectionOrWord() } }
+            item { StripChip(strings.cut, colors, fontFamily) { controller.cutSelection() } }
+            item { StripChip(strings.paste, colors, fontFamily) { controller.pasteClipboard() } }
+            item { StripChip(strings.selectAll, colors, fontFamily) { controller.selectAll() } }
+            item { StripChip(strings.remember, colors, fontFamily) { controller.rememberSelectionAsClip() } }
+            item { StripChip(strings.saveClip, colors, fontFamily) { controller.saveCurrentClipboard() } }
+            item { StripChip(strings.translate, colors, fontFamily) { controller.translateText() } }
+            item { StripChip(strings.listen, colors, fontFamily) { controller.speakLastText() } }
         }
         StripIcon(NbIcon.Close, colors) { controller.closeAiMenu() }
     }

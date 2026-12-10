@@ -15,6 +15,7 @@ import dev.nullboard.keyboard.sound.FeedbackController
 import dev.nullboard.keyboard.ui.keyboard.KeyboardRoot
 import dev.nullboard.keyboard.ui.theme.NullboardTheme
 import dev.nullboard.keyboard.ui.theme.effectiveKeyboardTheme
+import java.util.Locale
 
 class NullboardIme : InputMethodService() {
 
@@ -52,6 +53,8 @@ class NullboardIme : InputMethodService() {
             decor.setViewTreeSavedStateRegistryOwner(owners)
         }
 
+        // Read outside Compose: configuration locales are not observable state.
+        val systemLocale = resources.configuration.locales[0] ?: Locale.getDefault()
         return ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(owners)
@@ -63,7 +66,7 @@ class NullboardIme : InputMethodService() {
                     // Keep the root wrapping its content: the IME window sizes
                     // itself to this view, so filling the screen would push the
                     // keyboard to the top of the display.
-                    KeyboardRoot(controller)
+                    KeyboardRoot(controller, systemLocale = systemLocale)
                 }
             }
         }

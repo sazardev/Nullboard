@@ -32,11 +32,14 @@ object NgramModel {
             for (size in 1..suffix.size) add(suffix.takeLast(size) + clean)
         }
 
-        var result = entries
-        for (tokens in sequences) {
-            result = bump(result, tokens)
-        }
-        return result
+        // Single pass over the entries, then one sort: learning a word used to
+        // re-sort the whole model once per bumped sequence.
+        val counts = LinkedHashMap<List<String>, Int>(entries.size + sequences.size)
+        entries.forEach { counts[it.tokens] = it.count }
+        sequences.forEach { tokens -> counts[tokens] = (counts[tokens] ?: 0) + 1 }
+
+        return counts.entries
+            .map { (tokens, count) -> NgramEntry(tokens, count) }
             .sortedWith(compareByDescending<NgramEntry> { it.count }.thenBy { it.tokens.joinToString(" ") })
             .take(limit)
     }
@@ -45,13 +48,24 @@ object NgramModel {
     fun next(entries: List<NgramEntry>, context: List<String>, limit: Int): List<String> {
         if (limit <= 0) return emptyList()
         val clean = context.takeLast(MAX_CONTEXT).map { it.lowercase() }
+        if (clean.isEmpty()) return emptyList()
+
+        // One pass grouping continuations by their context; entries arrive
+        // sorted by count but we still rank explicitly to keep this pure.
+        val byContext = HashMap<List<String>, MutableList<Pair<String, Int>>>()
+        for (entry in entries) {
+            if (entry.tokens.size < 2) continue
+            val entryContext = entry.tokens.dropLast(1)
+            if (entryContext.size > clean.size) continue
+            if (clean.takeLast(entryContext.size) != entryContext) continue
+            byContext.getOrPut(entryContext) { ArrayList() }
+                .add(entry.tokens.last() to entry.count)
+        }
         for (size in clean.size downTo 1) {
-            val suffix = clean.takeLast(size)
-            val matches = entries
-                .filter { it.tokens.size == size + 1 && it.tokens.dropLast(1) == suffix }
-                .sortedByDescending { it.count }
-                .map { it.tokens.last() }
-            if (matches.isNotEmpty()) return matches.distinct().take(limit)
+            val matches = byContext[clean.takeLast(size)]
+                ?.sortedByDescending { it.second }
+                ?.map { it.first }
+            if (!matches.isNullOrEmpty()) return matches.distinct().take(limit)
         }
         return emptyList()
     }
@@ -63,15 +77,16 @@ object NgramModel {
             .take(limit)
             .map { it.tokens.first() to it.count }
 
-    private fun bump(entries: List<NgramEntry>, tokens: List<String>): List<NgramEntry> {
-        val index = entries.indexOfFirst { it.tokens == tokens }
-        return if (index >= 0) {
-            val entry = entries[index]
-            entries.toMutableList().apply {
-                this[index] = entry.copy(count = entry.count + 1)
-            }
-        } else {
-            entries + NgramEntry(tokens, 1)
+    /** Context → ranked continuations, for O(1) lookups in the repository. */
+    fun index(entries: List<NgramEntry>): Map<List<String>, List<String>> {
+        val grouped = LinkedHashMap<List<String>, MutableList<Pair<String, Int>>>()
+        for (entry in entries) {
+            if (entry.tokens.size < 2) continue
+            grouped.getOrPut(entry.tokens.dropLast(1)) { ArrayList() }
+                .add(entry.tokens.last() to entry.count)
+        }
+        return grouped.mapValues { (_, continuations) ->
+            continuations.sortedByDescending { it.second }.map { it.first }.distinct()
         }
     }
 }

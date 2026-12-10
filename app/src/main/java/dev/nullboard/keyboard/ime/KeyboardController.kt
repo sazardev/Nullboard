@@ -1,6 +1,7 @@
 package dev.nullboard.keyboard.ime
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.text.InputType
@@ -27,12 +28,17 @@ import dev.nullboard.keyboard.data.settings.VoiceEngineChoice
 import dev.nullboard.keyboard.handwriting.InkStroke
 import dev.nullboard.keyboard.handwriting.InkTemplateRepository
 import dev.nullboard.keyboard.language.HangulComposer
+import dev.nullboard.keyboard.language.TranslationDictionary
 import dev.nullboard.keyboard.sound.FeedbackController
 import dev.nullboard.keyboard.ui.keyboard.KeyDef
 import dev.nullboard.keyboard.ui.keyboard.KeyType
+import dev.nullboard.keyboard.ui.emoji.EmojiSuggester
 import dev.nullboard.keyboard.ui.keyboard.SymbolPage
+import dev.nullboard.keyboard.ui.localization.AppStrings
+import java.util.Locale
 import dev.nullboard.keyboard.voice.AndroidSpeechInput
 import dev.nullboard.keyboard.voice.SpeechInput
+import dev.nullboard.keyboard.voice.TextSpeaker
 import dev.nullboard.keyboard.voice.WhisperCppSpeechInput
 import kotlinx.coroutines.flow.StateFlow
 
@@ -53,6 +59,11 @@ class KeyboardController(
 
     val settings: StateFlow<KeyboardSettings> = settingsRepository.settings
 
+    private fun strings(): AppStrings = AppStrings.resolve(
+        settingsRepository.current.uiLanguage,
+        Locale.getDefault(),
+    )
+
     var inputConnection: InputConnection? = null
         private set
 
@@ -69,6 +80,8 @@ class KeyboardController(
 
     var page by mutableStateOf(SymbolPage.Letters)
     var suggestions by mutableStateOf<List<String>>(emptyList())
+        private set
+    var emojiSuggestions by mutableStateOf<List<String>>(emptyList())
         private set
     var variantKey by mutableStateOf<KeyDef?>(null)
         private set
@@ -94,6 +107,7 @@ class KeyboardController(
     val inkTemplateEntries = inkTemplateRepository.templates
 
     private var speechInput: SpeechInput? = null
+    private var speaker: TextSpeaker? = null
     private var lastSpaceTap = 0L
     private var lastCommitted = ""
     private var suggestionCachePrefix: String? = null
@@ -106,6 +120,10 @@ class KeyboardController(
     private var compositionText = ""
     private val recentWords = ArrayDeque<String>()
     private var lastCorrection: Correction? = null
+
+    private val clipboardListener =
+        ClipboardManager.OnPrimaryClipChangedListener { onClipboardChanged() }
+    private var clipboardListenerRegistered = false
 
     private data class Correction(val original: String, val corrected: String, val at: Long)
 
@@ -134,6 +152,12 @@ class KeyboardController(
         editorInfo = info
         suggestionCachePrefix = null
         suggestionCache = emptyList()
+        registerClipboardListener()
+        clipboardText = if (settingsRepository.current.clipboardHistory) {
+            ClipboardReader.read(context)
+        } else {
+            null
+        }
         DiagnosticsLog.log("IME adjuntado · ${settingsRepository.current.inputLanguage.code}")
         updateShiftFromContext()
         refreshSuggestions()
@@ -141,12 +165,19 @@ class KeyboardController(
 
     fun detach() {
         stopVoice()
+        speaker?.stop()
         finishComposition()
         recentWords.clear()
+        unregisterClipboardListener()
+        // Flush deferred writes so nothing learned is lost between sessions.
+        historyRepository.flush()
+        userDictionaryRepository.flush()
+        ngramRepository.flush()
         DiagnosticsLog.log("IME separado")
         inputConnection = null
         editorInfo = null
         suggestions = emptyList()
+        emojiSuggestions = emptyList()
         variantKey = null
         historyVisible = false
         aiMenuVisible = false
@@ -158,6 +189,8 @@ class KeyboardController(
 
     fun release() {
         stopVoice()
+        speaker?.shutdown()
+        speaker = null
     }
 
     fun onSelectionChanged() {
@@ -325,7 +358,7 @@ class KeyboardController(
     fun pasteClipboard() {
         val text = clipboardText ?: ClipboardReader.read(context)
         if (text.isNullOrBlank()) {
-            message = "Portapapeles vacío"
+            message = strings().msgClipboardEmpty
             return
         }
         commitRaw(text)
@@ -335,6 +368,157 @@ class KeyboardController(
         }
         historyVisible = false
         updateShiftFromContext()
+    }
+
+    fun togglePinHistory(id: Long) = historyRepository.togglePin(id)
+
+    /** Saves the current system clip as a pinned reminder in the history strip. */
+    fun saveCurrentClipboard() {
+        val s = settingsRepository.current
+        val text = clipboardText ?: ClipboardReader.read(context)
+        if (text.isNullOrBlank()) {
+            message = strings().msgClipboardEmpty
+            return
+        }
+        if (sensitiveField) {
+            message = strings().msgSensitiveField
+            return
+        }
+        if (s.incognito) {
+            message = strings().msgIncognitoBlocked
+            return
+        }
+        clipboardText = text
+        historyRepository.add(text, HistoryKind.Clipboard, s.historyLimit, pinned = true)
+        message = strings().msgSavedClip
+    }
+
+    /** Records the selection (or current word/sentence) as a pinned clip. */
+    fun rememberSelectionAsClip() {
+        val s = settingsRepository.current
+        if (sensitiveField || s.incognito) {
+            message = strings().msgIncognitoBlocked
+            return
+        }
+        val ic = inputConnection ?: return
+        val selected = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() }
+        val text = selected ?: currentWordOf(textBeforeCursor(200))
+            .takeIf { it.isNotBlank() }
+            ?: textBeforeCursor(200).substringAfterLastAnySentence().trim()
+                .takeIf { it.isNotBlank() }
+        if (text.isNullOrBlank()) {
+            message = strings().msgNothingToRemember
+            return
+        }
+        historyRepository.add(text.take(280), HistoryKind.Clipboard, s.historyLimit, pinned = true)
+        message = strings().msgRemembered
+    }
+
+    /** Copies the selection, falling back to the word being typed. */
+    fun copySelectionOrWord() {
+        val ic = inputConnection ?: return
+        val text = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() }
+            ?: currentPrefix().takeIf { it.isNotBlank() }
+        if (text.isNullOrBlank()) {
+            message = strings().msgNothingToCopy
+            return
+        }
+        message = if (ClipboardReader.write(context, text)) strings().msgCopied else strings().msgCouldNotCopy
+    }
+
+    fun cutSelection() {
+        val ic = inputConnection ?: return
+        val selected = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() }
+        if (selected.isNullOrBlank()) {
+            message = strings().msgSelectToCut
+            return
+        }
+        if (!ClipboardReader.write(context, selected)) {
+            message = strings().msgCouldNotCut
+            return
+        }
+        ic.commitText("", 1)
+        message = strings().msgCut
+        updateShiftFromContext()
+        refreshSuggestions()
+    }
+
+    fun selectAll() {
+        val ic = inputConnection ?: return
+        ic.performContextMenuAction(android.R.id.selectAll)
+    }
+
+    private fun String.substringAfterLastAnySentence(): String {
+        val start = lastIndexOfAny(charArrayOf('.', '!', '?', '\n')) + 1
+        return drop(start)
+    }
+
+    private fun registerClipboardListener() {
+        if (clipboardListenerRegistered) return
+        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            ?: return
+        runCatching { manager.addPrimaryClipChangedListener(clipboardListener) }
+            .onSuccess { clipboardListenerRegistered = true }
+    }
+
+    private fun unregisterClipboardListener() {
+        if (!clipboardListenerRegistered) return
+        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        runCatching { manager?.removePrimaryClipChangedListener(clipboardListener) }
+        clipboardListenerRegistered = false
+    }
+
+    private fun onClipboardChanged() {
+        val s = settingsRepository.current
+        val text = if (s.clipboardHistory) ClipboardReader.read(context) else null
+        clipboardText = text
+        if (text.isNullOrBlank()) return
+        // Auto-save copies as clips, unless the field is sensitive/incognito.
+        if (s.clipboardHistory && s.keepHistory && !sensitiveField && !s.incognito) {
+            historyRepository.add(text, HistoryKind.Clipboard, s.historyLimit)
+        }
+    }
+
+    /** Translates the selection (or last sentence) ES <-> EN, fully offline. */
+    fun translateText() {
+        aiMenuVisible = false
+        val ic = inputConnection ?: return
+        val before = textBeforeCursor(600)
+        val selected = ic.getSelectedText(0)?.toString()
+        val segment: String
+        val replaceFrom: Int
+        if (!selected.isNullOrEmpty()) {
+            segment = selected
+            replaceFrom = -1
+        } else {
+            if (before.isBlank()) {
+                message = strings().msgNothingToTranslate
+                return
+            }
+            val start = before.lastIndexOfAny(charArrayOf('.', '!', '?', '\n')) + 1
+            segment = before.substring(start)
+            replaceFrom = start
+        }
+        val leading = segment.takeWhile { it.isWhitespace() }
+        val trailing = segment.takeLastWhile { it.isWhitespace() }
+        val core = segment.trim()
+        if (core.isEmpty()) {
+            message = strings().msgNothingToTranslate
+            return
+        }
+        val toEnglish = settingsRepository.current.inputLanguage != InputLanguage.English
+        val translated = TranslationDictionary.translate(core, toEnglish = toEnglish)
+        if (translated == core) {
+            message = strings().msgNothingToTranslate
+            return
+        }
+        if (replaceFrom >= 0) {
+            ic.deleteSurroundingText(segment.length, 0)
+        } else {
+            ic.commitText("", 1)
+        }
+        ic.commitText(leading + translated + trailing, 1)
+        refreshSuggestions()
     }
 
     fun toggleAiMenu() {
@@ -361,13 +545,13 @@ class KeyboardController(
         aiMenuVisible = false
         val s = settingsRepository.current
         if (!s.aiEnabled) {
-            message = "IA desactivada en ajustes"
+            message = strings().msgAiDisabled
             return
         }
         val ic = inputConnection ?: return
         val before = textBeforeCursor(600)
         if (before.isBlank()) {
-            message = "Nada que reescribir"
+            message = strings().msgNothingToRewrite
             return
         }
         val start = before.lastIndexOfAny(charArrayOf('.', '!', '?', '\n')) + 1
@@ -385,7 +569,7 @@ class KeyboardController(
     fun toggleVoice() {
         val s = settingsRepository.current
         if (!s.voiceEnabled) {
-            message = "Voz desactivada en ajustes"
+            message = strings().msgVoiceDisabled
             return
         }
         if (listening) {
@@ -393,16 +577,20 @@ class KeyboardController(
             return
         }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            message = "Concede el micrófono en Nullboard › Ajustes"
+            message = strings().msgMicGuide
             return
         }
         val input = if (s.voiceEngine == VoiceEngineChoice.System) {
-            AndroidSpeechInput(context)
+            AndroidSpeechInput(
+                context,
+                locale = inputLocale(),
+                errorMessage = { code -> strings().voiceError(code) },
+            )
         } else {
             WhisperCppSpeechInput()
         }
         if (!input.isAvailable) {
-            message = "${input.displayName} no disponible"
+            message = strings().engineUnavailable(input.displayName)
             return
         }
         speechInput = input
@@ -422,6 +610,39 @@ class KeyboardController(
             },
         )
     }
+
+    /** Reads the selection (or the last sentence) aloud in the input language. */
+    fun speakLastText() {
+        if (sensitiveField) {
+            message = strings().msgSensitiveField
+            return
+        }
+        val ic = inputConnection ?: return
+        val text = ic.getSelectedText(0)?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: textBeforeCursor(600).substringAfterLastAnySentence().trim()
+                .takeIf { it.isNotBlank() }
+        if (text.isNullOrBlank()) {
+            message = strings().msgNothingToSpeak
+            return
+        }
+        val tts = speaker ?: TextSpeaker(context).also { speaker = it }
+        tts.speak(text.take(1200), inputLocale())
+        message = strings().msgSpeaking
+    }
+
+    private fun inputLocale(): Locale = Locale.forLanguageTag(
+        when (settingsRepository.current.inputLanguage.code) {
+            "es" -> "es-ES"
+            "en" -> "en-US"
+            "fr" -> "fr-FR"
+            "it" -> "it-IT"
+            "ja" -> "ja-JP"
+            "zh" -> "zh-CN"
+            "ko" -> "ko-KR"
+            else -> settingsRepository.current.inputLanguage.code
+        },
+    )
 
     fun stopVoice() {
         speechInput?.stop()
@@ -663,9 +884,17 @@ class KeyboardController(
         val s = settingsRepository.current
         if (!s.showSuggestions || !s.aiEnabled || sensitiveField) {
             suggestions = emptyList()
+            emojiSuggestions = emptyList()
             return
         }
         val before = textBeforeCursor(64)
+        // Cheap and context-dependent (last words, not just the prefix), so it
+        // is recomputed on every refresh instead of using the cache below.
+        emojiSuggestions = if (s.incognito) {
+            emptyList()
+        } else {
+            EmojiSuggester.suggest(before, limit = 3)
+        }
         val prefix = currentWordOf(before)
         // At a word boundary the prediction depends on the previous word, so
         // the prefix alone is not a valid cache key.

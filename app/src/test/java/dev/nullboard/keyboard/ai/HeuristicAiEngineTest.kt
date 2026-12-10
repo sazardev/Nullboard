@@ -139,13 +139,39 @@ class HeuristicAiEngineTest {
     }
 
     @Test
-    fun `finds prefix matches in a sorted vocabulary`() {
+    fun `finds prefix matches ranked by vocabulary order`() {
         val engine = HeuristicAiEngine(
             vocabulary = listOf("zorro", "casa", "camino", "cama", "ca"),
             history = { emptyList() },
         )
 
-        assertEquals(listOf("cama", "camino", "casa"), engine.suggestions("ca", limit = 5))
+        // Earlier vocabulary entries are the more common words, so they win.
+        assertEquals(listOf("casa", "camino", "cama"), engine.suggestions("ca", limit = 5))
+    }
+
+    @Test
+    fun `ranks common vocabulary before alphabetical neighbours`() {
+        val engine = HeuristicAiEngine(
+            vocabulary = listOf("amor", "aardvark"),
+            history = { emptyList() },
+        )
+
+        assertEquals("amor", engine.suggestions("a", limit = 2).first())
+    }
+
+    @Test
+    fun `matches prefixes without accents against accented words`() {
+        val engine = HeuristicAiEngine(
+            vocabulary = listOf("teléfono", "televisión"),
+            history = { emptyList() },
+        )
+
+        assertTrue(engine.suggestions("telef", limit = 5).contains("teléfono"))
+    }
+
+    @Test
+    fun `suggests one-edit neighbours for a mistyped prefix`() {
+        assertTrue(engine.suggestions("hla", limit = 5).contains("hola"))
     }
 
     @Test

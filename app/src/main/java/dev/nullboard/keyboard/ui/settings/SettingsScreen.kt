@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +62,7 @@ import dev.nullboard.keyboard.data.settings.KeyboardSettings
 import dev.nullboard.keyboard.data.settings.KeyboardTheme
 import dev.nullboard.keyboard.data.settings.SettingsRepository
 import dev.nullboard.keyboard.data.settings.TabletLayout
+import dev.nullboard.keyboard.data.settings.UiLanguage
 import dev.nullboard.keyboard.data.settings.VoiceEngineChoice
 import dev.nullboard.keyboard.data.update.GithubUpdater
 import dev.nullboard.keyboard.data.update.UpdateInfo
@@ -77,7 +79,13 @@ import dev.nullboard.keyboard.ui.components.ToggleRow
 import dev.nullboard.keyboard.ui.keyboard.KeyDef
 import dev.nullboard.keyboard.ui.keyboard.KeyType
 import dev.nullboard.keyboard.ui.keyboard.KeyView
+import dev.nullboard.keyboard.ui.keyboard.KeyboardLayouts
+import dev.nullboard.keyboard.ui.keyboard.SymbolPage
+import dev.nullboard.keyboard.ui.localization.AppStrings
+import dev.nullboard.keyboard.ui.localization.LocalAppStrings
 import dev.nullboard.keyboard.ui.theme.LocalNullboardColors
+import dev.nullboard.keyboard.ui.theme.keyboardFontFamily
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -90,6 +98,7 @@ fun SettingsScreen(
     ngramRepository: NgramRepository,
     micGranted: Boolean,
     onRequestMicPermission: () -> Unit,
+    systemLocale: Locale = Locale.getDefault(),
 ) {
     val settings by settingsRepository.settings.collectAsState()
     val history by historyRepository.entries.collectAsState()
@@ -97,7 +106,11 @@ fun SettingsScreen(
     val inkTemplates by inkTemplateRepository.templates.collectAsState()
     val ngramEntries by ngramRepository.entries.collectAsState()
     val colors = LocalNullboardColors.current
+    val strings = remember(settings.uiLanguage, systemLocale) {
+        AppStrings.resolve(settings.uiLanguage, systemLocale)
+    }
 
+    CompositionLocalProvider(LocalAppStrings provides strings) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -123,38 +136,46 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Apariencia") {
+            SettingsGroup(strings.appearance) {
                 ChoiceRow(
-                    title = "Tema",
-                    options = KeyboardTheme.entries.map { it.label },
+                    title = strings.theme,
+                    options = strings.themeLabels(),
                     selectedIndex = KeyboardTheme.entries.indexOf(settings.theme),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(theme = KeyboardTheme.entries[index]) }
                     },
                 )
+                ChoiceRow(
+                    title = strings.uiLanguage,
+                    options = UiLanguage.entries.map { it.label },
+                    selectedIndex = UiLanguage.entries.indexOf(settings.uiLanguage),
+                    onSelect = { index ->
+                        settingsRepository.update { it.copy(uiLanguage = UiLanguage.entries[index]) }
+                    },
+                )
                 ToggleRow(
-                    title = "Seguir al sistema",
-                    subtitle = "Alterna claro/oscuro con Android",
+                    title = strings.followSystem,
+                    subtitle = strings.followSystemSub,
                     checked = settings.followSystemTheme,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(followSystemTheme = checked) }
                     },
                 )
                 AccentRow(
-                    title = "Acento",
+                    title = strings.accent,
                     selected = settings.accent,
                     onSelect = { accent -> settingsRepository.update { it.copy(accent = accent) } },
                 )
                 ChoiceRow(
-                    title = "Forma de tecla",
-                    options = KeyShape.entries.map { it.label },
+                    title = strings.keyShape,
+                    options = strings.keyShapeLabels(),
                     selectedIndex = KeyShape.entries.indexOf(settings.keyShape),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(keyShape = KeyShape.entries[index]) }
                     },
                 )
                 SliderRow(
-                    title = "Altura de tecla",
+                    title = strings.keyHeight,
                     valueLabel = "${settings.keyHeightDp} dp",
                     value = settings.keyHeightDp.toFloat(),
                     range = 40f..72f,
@@ -164,17 +185,10 @@ fun SettingsScreen(
                     },
                 )
                 ToggleRow(
-                    title = "Fila de números",
+                    title = strings.numberRow,
                     checked = settings.numberRow,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(numberRow = checked) }
-                    },
-                )
-                ToggleRow(
-                    title = "Bordes de tecla",
-                    checked = settings.showKeyBorders,
-                    onCheckedChange = { checked ->
-                        settingsRepository.update { it.copy(showKeyBorders = checked) }
                     },
                     showDivider = false,
                 )
@@ -182,10 +196,10 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Posición y tamaño") {
+            SettingsGroup(strings.positionSize) {
                 ChoiceRow(
-                    title = "Modo de teclado",
-                    options = KeyboardMode.entries.map { it.label },
+                    title = strings.keyboardMode,
+                    options = strings.keyboardModeLabels(),
                     selectedIndex = KeyboardMode.entries.indexOf(settings.keyboardMode),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(keyboardMode = KeyboardMode.entries[index]) }
@@ -193,7 +207,7 @@ fun SettingsScreen(
                 )
                 if (settings.keyboardMode != KeyboardMode.Standard) {
                     SliderRow(
-                        title = "Ancho del teclado",
+                        title = strings.keyboardWidth,
                         valueLabel = "${settings.keyboardWidthPercent}%",
                         value = settings.keyboardWidthPercent.toFloat(),
                         range = 60f..100f,
@@ -204,21 +218,42 @@ fun SettingsScreen(
                     )
                 }
                 ChoiceRow(
-                    title = "Diseño en tableta",
-                    options = TabletLayout.entries.map { it.label },
+                    title = strings.tabletLayout,
+                    options = strings.tabletLayoutLabels(),
                     selectedIndex = TabletLayout.entries.indexOf(settings.tabletLayout),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(tabletLayout = TabletLayout.entries[index]) }
                     },
                 )
+                ChoiceRow(
+                    title = strings.spacingPreset,
+                    options = strings.spacingPresetLabels(),
+                    selectedIndex = spacingPresetIndex(settings),
+                    onSelect = { index ->
+                        val (horizontal, vertical) = SPACING_PRESETS[index]
+                        settingsRepository.update {
+                            it.copy(keySpacingDp = horizontal, keyVerticalSpacingDp = vertical)
+                        }
+                    },
+                )
                 SliderRow(
-                    title = "Espaciado de tecla",
+                    title = strings.keySpacing,
                     valueLabel = "${settings.keySpacingDp} dp",
                     value = settings.keySpacingDp.toFloat(),
-                    range = 0f..6f,
-                    steps = 5,
+                    range = 0f..8f,
+                    steps = 7,
                     onValueChange = { value ->
                         settingsRepository.update { it.copy(keySpacingDp = value.roundToInt()) }
+                    },
+                )
+                SliderRow(
+                    title = strings.spacingVertical,
+                    valueLabel = "${settings.keyVerticalSpacingDp} dp",
+                    value = settings.keyVerticalSpacingDp.toFloat(),
+                    range = 0f..8f,
+                    steps = 7,
+                    onValueChange = { value ->
+                        settingsRepository.update { it.copy(keyVerticalSpacingDp = value.roundToInt()) }
                     },
                     showDivider = false,
                 )
@@ -226,17 +261,17 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Tipografía") {
+            SettingsGroup(strings.typography) {
                 ChoiceRow(
-                    title = "Fuente",
-                    options = KeyboardFont.entries.map { it.label },
+                    title = strings.font,
+                    options = strings.fontLabels(),
                     selectedIndex = KeyboardFont.entries.indexOf(settings.font),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(font = KeyboardFont.entries[index]) }
                     },
                 )
                 SliderRow(
-                    title = "Tamaño de letra",
+                    title = strings.fontSize,
                     valueLabel = "${settings.fontSizeSp} sp",
                     value = settings.fontSizeSp.toFloat(),
                     range = 14f..28f,
@@ -250,16 +285,16 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Sonido y vibración") {
+            SettingsGroup(strings.soundVibration) {
                 ToggleRow(
-                    title = "Sonido de tecla",
+                    title = strings.keySound,
                     checked = settings.keySound,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(keySound = checked) }
                     },
                 )
                 SliderRow(
-                    title = "Volumen",
+                    title = strings.volume,
                     valueLabel = "${settings.soundVolume}%",
                     value = settings.soundVolume.toFloat(),
                     range = 0f..100f,
@@ -269,14 +304,14 @@ fun SettingsScreen(
                     },
                 )
                 ToggleRow(
-                    title = "Vibración",
+                    title = strings.vibration,
                     checked = settings.haptics,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(haptics = checked) }
                     },
                 )
                 SliderRow(
-                    title = "Intensidad",
+                    title = strings.intensity,
                     valueLabel = "${settings.hapticStrength}%",
                     value = settings.hapticStrength.toFloat(),
                     range = 0f..100f,
@@ -290,36 +325,33 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Escritura") {
+            SettingsGroup(strings.writing) {
                 ChoiceRow(
-                    title = "Idioma de entrada",
+                    title = strings.inputLanguage,
                     options = InputLanguage.entries.map { it.label },
                     selectedIndex = InputLanguage.entries.indexOf(settings.inputLanguage),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(inputLanguage = InputLanguage.entries[index]) }
                     },
                 )
-                InfoNote(
-                    "Japonés: kana directo (sin conversión a kanji). Coreano: composición de hangul. " +
-                        "Chino: diccionario pinyin básico integrado. La conversión completa necesita motores adicionales.",
-                )
+                InfoNote(strings.inputLanguageNote)
                 ChoiceRow(
-                    title = "Distribución",
-                    options = KeyboardLayout.entries.map { it.label },
+                    title = strings.layout,
+                    options = strings.layoutLabels(),
                     selectedIndex = KeyboardLayout.entries.indexOf(settings.layout),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(layout = KeyboardLayout.entries[index]) }
                     },
                 )
                 ToggleRow(
-                    title = "Sugerencias",
+                    title = strings.suggestions,
                     checked = settings.showSuggestions,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(showSuggestions = checked) }
                     },
                 )
                 SliderRow(
-                    title = "Sugerencias visibles",
+                    title = strings.visibleSuggestions,
                     valueLabel = "${settings.suggestionCount}",
                     value = settings.suggestionCount.toFloat(),
                     range = 1f..5f,
@@ -329,38 +361,38 @@ fun SettingsScreen(
                     },
                 )
                 ToggleRow(
-                    title = "Autocapitalizar",
+                    title = strings.autoCapitalize,
                     checked = settings.autoCapitalize,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(autoCapitalize = checked) }
                     },
                 )
                 ToggleRow(
-                    title = "Doble espacio → punto",
+                    title = strings.doubleSpacePeriod,
                     checked = settings.doubleSpacePeriod,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(doubleSpacePeriod = checked) }
                     },
                 )
                 ToggleRow(
-                    title = "Autocorrección",
-                    subtitle = "Solo palabras desconocidas a un error de distancia",
+                    title = strings.autoCorrect,
+                    subtitle = strings.autoCorrectSub,
                     checked = settings.autoCorrect,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(autoCorrect = checked) }
                     },
                 )
                 ToggleRow(
-                    title = "Predecir siguiente palabra",
-                    subtitle = "Aprende de tus frases del historial, todo local",
+                    title = strings.nextWord,
+                    subtitle = strings.nextWordSub,
                     checked = settings.nextWordPrediction,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(nextWordPrediction = checked) }
                     },
                 )
                 ToggleRow(
-                    title = "Deslizar para escribir",
-                    subtitle = "Traza una palabra sobre las letras; no en chino/coreano ni en modo dividido",
+                    title = strings.swipeTyping,
+                    subtitle = strings.swipeTypingSub,
                     checked = settings.swipeTyping,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(swipeTyping = checked) }
@@ -371,25 +403,25 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Historial y portapapeles") {
+            SettingsGroup(strings.historyClipboard) {
                 ToggleRow(
-                    title = "Guardar historial de escritura",
-                    subtitle = "Solo en el almacenamiento privado de la app",
+                    title = strings.keepHistory,
+                    subtitle = strings.keepHistorySub,
                     checked = settings.keepHistory,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(keepHistory = checked) }
                     },
                 )
                 ToggleRow(
-                    title = "Leer portapapeles",
+                    title = strings.readClipboard,
                     checked = settings.clipboardHistory,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(clipboardHistory = checked) }
                     },
                 )
                 SliderRow(
-                    title = "Límite de historial",
-                    valueLabel = "${settings.historyLimit} entradas",
+                    title = strings.historyLimit,
+                    valueLabel = strings.historyLimitValue(settings.historyLimit),
                     value = settings.historyLimit.toFloat(),
                     range = 20f..200f,
                     steps = 8,
@@ -398,8 +430,8 @@ fun SettingsScreen(
                     },
                 )
                 ActionRow(
-                    title = "Borrar historial",
-                    subtitle = "${history.size} entradas guardadas",
+                    title = strings.clearHistory,
+                    subtitle = strings.historySaved(history.size),
                     destructive = true,
                     onClick = { historyRepository.clear() },
                     showDivider = false,
@@ -408,26 +440,26 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Aprendizaje local") {
+            SettingsGroup(strings.localLearning) {
                 ToggleRow(
-                    title = "Aprender al escribir",
-                    subtitle = "Tus palabras mejoran las sugerencias; nunca salen del dispositivo",
+                    title = strings.learnWords,
+                    subtitle = strings.learnWordsSub,
                     checked = settings.learnWords,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(learnWords = checked) }
                     },
                 )
                 ToggleRow(
-                    title = "Aprender contexto",
-                    subtitle = "Pares y tríos de palabras para predecir la siguiente",
+                    title = strings.learnContext,
+                    subtitle = strings.learnContextSub,
                     checked = settings.learnContext,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(learnContext = checked) }
                     },
                 )
                 SliderRow(
-                    title = "Límite del diccionario",
-                    valueLabel = "${settings.dictionaryLimit} palabras",
+                    title = strings.dictionaryLimit,
+                    valueLabel = strings.dictionaryLimitValue(settings.dictionaryLimit),
                     value = settings.dictionaryLimit.toFloat(),
                     range = 100f..2000f,
                     steps = 18,
@@ -438,20 +470,20 @@ fun SettingsScreen(
                     },
                 )
                 ActionRow(
-                    title = "Borrar palabras aprendidas",
-                    subtitle = "${learnedWords.size} palabras guardadas",
+                    title = strings.clearLearned,
+                    subtitle = strings.learnedSaved(learnedWords.size),
                     destructive = true,
                     onClick = { userDictionaryRepository.clear() },
                 )
                 ActionRow(
-                    title = "Borrar contexto aprendido",
-                    subtitle = "${ngramEntries.size} patrones de IA local",
+                    title = strings.clearContext,
+                    subtitle = strings.contextPatterns(ngramEntries.size),
                     destructive = true,
                     onClick = { ngramRepository.clear() },
                 )
                 ActionRow(
-                    title = "Borrar plantillas de escritura",
-                    subtitle = "${inkTemplates.size} caracteres dibujados",
+                    title = strings.clearInkTemplates,
+                    subtitle = strings.inkChars(inkTemplates.size),
                     destructive = true,
                     onClick = { inkTemplateRepository.clear() },
                     showDivider = false,
@@ -460,60 +492,62 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Trucos e IA local") {
+            SettingsGroup(strings.tipsAi) {
                 val topWord = ngramEntries.filter { it.tokens.size == 1 }.maxByOrNull { it.count }
                 InfoNote(
-                    "Tu IA local ha aprendido ${ngramEntries.count { it.tokens.size > 1 }} patrones de contexto " +
-                        "y ${ngramEntries.count { it.tokens.size == 1 }} palabras. Todo se queda en el dispositivo.",
+                    strings.aiLearned(
+                        ngramEntries.count { it.tokens.size > 1 },
+                        ngramEntries.count { it.tokens.size == 1 },
+                    ),
                 )
                 if (topWord != null) {
-                    InfoNote("Palabra más usada: «${topWord.tokens.first()}» (${topWord.count} veces).")
+                    InfoNote(strings.topWord(topWord.tokens.first(), topWord.count))
                 }
-                InfoNote("Mantén una tecla para acentos y variantes; doble espacio añade un punto.")
-                InfoNote("Desliza sobre las letras para escribir; el icono del lápiz abre el pad de escritura a mano.")
-                InfoNote("La predicción de la siguiente palabra usa tu historial y lo que aprendes aquí.")
+                InfoNote(strings.tipLongPress)
+                InfoNote(strings.tipSwipePad)
+                InfoNote(strings.tipPrediction)
             }
         }
 
         item {
-            SettingsGroup("IA y voz") {
+            SettingsGroup(strings.aiVoice) {
                 ToggleRow(
-                    title = "IA local",
-                    subtitle = "Sugerencias y reescritura sin salir del dispositivo",
+                    title = strings.localAi,
+                    subtitle = strings.localAiSub,
                     checked = settings.aiEnabled,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(aiEnabled = checked) }
                     },
                 )
                 ChoiceRow(
-                    title = "Motor de IA",
-                    options = AiEngineChoice.entries.map { it.label },
+                    title = strings.aiEngine,
+                    options = strings.aiEngineLabels(),
                     selectedIndex = AiEngineChoice.entries.indexOf(settings.aiEngine),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(aiEngine = AiEngineChoice.entries[index]) }
                     },
                 )
                 ToggleRow(
-                    title = "Dictado por voz",
+                    title = strings.voiceDictation,
                     checked = settings.voiceEnabled,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(voiceEnabled = checked) }
                     },
                 )
                 ChoiceRow(
-                    title = "Motor de voz",
-                    options = VoiceEngineChoice.entries.map { it.label },
+                    title = strings.voiceEngine,
+                    options = strings.voiceEngineLabels(),
                     selectedIndex = VoiceEngineChoice.entries.indexOf(settings.voiceEngine),
                     onSelect = { index ->
                         settingsRepository.update { it.copy(voiceEngine = VoiceEngineChoice.entries[index]) }
                     },
                 )
                 ActionRow(
-                    title = if (micGranted) "Micrófono concedido" else "Permitir micrófono",
+                    title = if (micGranted) strings.micGranted else strings.micAllow,
                     subtitle = if (micGranted) {
-                        "El dictado está listo"
+                        strings.micReadySub
                     } else {
-                        "Necesario para dictar; el audio se procesa en el dispositivo"
+                        strings.micNeededSub
                     },
                     onClick = onRequestMicPermission,
                     showDivider = false,
@@ -522,35 +556,31 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Integraciones") {
+            SettingsGroup(strings.integrations) {
+                InfoNote(strings.integrationsGif)
                 InfoNote(
-                    "GIFs y stickers: la interfaz GifProvider está preparada, pero no se incluye " +
-                        "ningún proveedor para mantener la app 100 % offline. Puedes añadir uno local " +
-                        "o uno online explícito.",
+                    strings.integrationsPluggable,
                 )
-                InfoNote(
-                    "IA y voz son pluggables: nuevos motores en los paquetes ai y voice sin tocar la UI.",
-                )
-                InfoNote("Emojis incluidos con categorías y recientes.")
+                InfoNote(strings.integrationsEmoji)
             }
         }
 
         item {
-            SettingsGroup("Privacidad") {
-                InfoNote("Sin permiso de INTERNET. Nada sale de este dispositivo: ni texto, ni audio, ni estadísticas.")
-                InfoNote("En campos de contraseña no se guardan palabras, historial ni sugerencias.")
-                InfoNote("Los trazos de escritura a mano se guardan normalizados en el almacenamiento privado y puedes borrarlos desde aquí.")
+            SettingsGroup(strings.privacy) {
+                InfoNote(strings.privacyNoInternet)
+                InfoNote(strings.privacyPassword)
+                InfoNote(strings.privacyInk)
                 ToggleRow(
-                    title = "Modo incógnito",
-                    subtitle = "No guarda ni aprende nada de lo que escribes",
+                    title = strings.incognito,
+                    subtitle = strings.incognitoSub,
                     checked = settings.incognito,
                     onCheckedChange = { checked ->
                         settingsRepository.update { it.copy(incognito = checked) }
                     },
                 )
                 ActionRow(
-                    title = "Borrar todo lo aprendido",
-                    subtitle = "Historial, diccionario, contexto y trazos",
+                    title = strings.clearAllLearned,
+                    subtitle = strings.clearAllLearnedSub,
                     destructive = true,
                     onClick = {
                         historyRepository.clear()
@@ -559,9 +589,9 @@ fun SettingsScreen(
                         inkTemplateRepository.clear()
                     },
                 )
-                InfoNote("Copias de seguridad desactivadas. El historial vive en SharedPreferences privado y puedes borrarlo cuando quieras.")
+                InfoNote(strings.backupsNote)
                 ActionRow(
-                    title = "Restablecer todos los ajustes",
+                    title = strings.resetAllSettings,
                     destructive = true,
                     onClick = { settingsRepository.resetAll() },
                     showDivider = false,
@@ -574,7 +604,7 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Diagnóstico") {
+            SettingsGroup(strings.diagnostics) {
                 val context = LocalContext.current
                 val checks = remember(
                     settings,
@@ -596,18 +626,18 @@ fun SettingsScreen(
                     InfoNote("${check.status.marker} ${check.title}: ${check.detail}")
                 }
                 ActionRow(
-                    title = "Copiar informe",
-                    subtitle = "Comprobaciones y registro reciente, sin texto escrito",
+                    title = strings.copyReport,
+                    subtitle = strings.copyReportSub,
                     onClick = { ClipboardReader.write(context, DiagnosticsLog.report(checks)) },
                 )
                 ActionRow(
-                    title = "Limpiar registro",
+                    title = strings.clearLog,
                     destructive = true,
                     onClick = { DiagnosticsLog.clear() },
                 )
                 val logEntries by DiagnosticsLog.entries.collectAsState()
                 if (logEntries.isEmpty()) {
-                    InfoNote("Sin eventos todavía.")
+                    InfoNote(strings.noEvents)
                 } else {
                     logEntries.takeLast(5).forEach { line -> InfoNote(line) }
                 }
@@ -615,17 +645,19 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsGroup("Acerca de") {
-                InfoNote("Nullboard 0.2.4 · Código abierto bajo licencia Apache-2.0.")
-                InfoNote("Kotlin + Jetpack Compose. Sin anuncios, sin cuentas, sin telemetría.")
+            SettingsGroup(strings.about) {
+                InfoNote(strings.aboutVersion)
+                InfoNote(strings.aboutStack)
             }
         }
+    }
     }
 }
 
 @Composable
 private fun Header() {
     val colors = LocalNullboardColors.current
+    val strings = LocalAppStrings.current
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DotGlyph(dots = 5, active = 2, dotSize = 5.dp, spacing = 4.dp)
@@ -640,7 +672,7 @@ private fun Header() {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Teclado minimalista · privado · configurable",
+            text = strings.tagline,
             color = colors.mutedText,
             fontSize = 12.sp,
         )
@@ -649,6 +681,7 @@ private fun Header() {
 
 @Composable
 private fun UpdateSection(settingsRepository: SettingsRepository) {
+    val strings = LocalAppStrings.current
     val settings by settingsRepository.settings.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -660,16 +693,16 @@ private fun UpdateSection(settingsRepository: SettingsRepository) {
     fun check() {
         if (busy) return
         busy = true
-        status = "Buscando en GitHub…"
+        status = strings.searching
         scope.launch {
             val latest = updater.latest()
             busy = false
             val newer = latest?.takeIf { updater.isNewer(it.version) }
             available = newer
             status = when {
-                latest == null -> "No se pudo consultar GitHub"
-                newer != null -> "Nueva versión: ${newer.version}"
-                else -> "Al día · ${updater.currentVersion()}"
+                latest == null -> strings.updateFailed
+                newer != null -> strings.newVersion(newer.version)
+                else -> strings.upToDate(updater.currentVersion())
             }
         }
     }
@@ -678,38 +711,66 @@ private fun UpdateSection(settingsRepository: SettingsRepository) {
         if (settings.checkUpdates) check()
     }
 
-    SettingsGroup("Actualizaciones") {
+    SettingsGroup(strings.updates) {
         ToggleRow(
-            title = "Buscar al abrir la app",
-            subtitle = "Consulta GitHub; la instalación la confirmas tú",
+            title = strings.checkOnOpen,
+            subtitle = strings.checkOnOpenSub,
             checked = settings.checkUpdates,
             onCheckedChange = { checked ->
                 settingsRepository.update { it.copy(checkUpdates = checked) }
             },
         )
         ActionRow(
-            title = if (busy) "Buscando…" else "Buscar actualización ahora",
+            title = if (busy) strings.searchingShort else strings.checkNow,
             subtitle = status,
             onClick = { check() },
+        )
+        ActionRow(
+            title = strings.downloadLatest,
+            subtitle = strings.downloadLatestSub,
+            onClick = {
+                if (!busy) {
+                    busy = true
+                    status = strings.downloading
+                    scope.launch {
+                        val latest = updater.latest()
+                        if (latest == null) {
+                            busy = false
+                            status = strings.updateFailed
+                        } else {
+                            available = latest
+                            val file = updater.download(latest)
+                            busy = false
+                            if (file == null) {
+                                status = strings.downloadError
+                            } else {
+                                status = strings.openingInstaller
+                                runCatching { updater.install(file) }
+                                    .onFailure { status = strings.allowUnknownSources }
+                            }
+                        }
+                    }
+                }
+            },
         )
         val update = available
         if (update != null) {
             ActionRow(
-                title = "Descargar e instalar ${update.version}",
-                subtitle = "Se abrirá el instalador de Android",
+                title = strings.downloadInstall(update.version),
+                subtitle = strings.downloadInstallSub,
                 onClick = {
                     if (!busy) {
                         busy = true
-                        status = "Descargando…"
+                        status = strings.downloading
                         scope.launch {
                             val file = updater.download(update)
                             busy = false
                             if (file == null) {
-                                status = "Error al descargar"
+                                status = strings.downloadError
                             } else {
-                                status = "Abriendo instalador…"
+                                status = strings.openingInstaller
                                 runCatching { updater.install(file) }
-                                    .onFailure { status = "Permite instalar apps desconocidas" }
+                                    .onFailure { status = strings.allowUnknownSources }
                             }
                         }
                     }
@@ -720,42 +781,112 @@ private fun UpdateSection(settingsRepository: SettingsRepository) {
     }
 }
 
-@Composable
-private fun PreviewCard(settings: KeyboardSettings) {
-    val preview = remember(settings) {
-        settings.copy(keyHeightDp = 44, fontSizeSp = 16)
-    }
-    SettingsGroup("Vista previa") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        ) {
-            PreviewKey(KeyDef(output = "q"), preview)
-            PreviewKey(KeyDef(output = "ñ"), preview)
-            PreviewKey(KeyDef(type = KeyType.Symbols, label = "?123"), preview)
-            PreviewKey(KeyDef(type = KeyType.Space, label = "· · ·"), preview)
-            PreviewKey(KeyDef(type = KeyType.Enter, label = "↵"), preview)
-        }
-    }
-}
+/** (horizontal, vertical) key spacing presets: compact → extra wide. */
+private val SPACING_PRESETS = listOf(1 to 0, 3 to 2, 5 to 4, 7 to 6)
+
+private fun spacingPresetIndex(settings: KeyboardSettings): Int =
+    SPACING_PRESETS.indexOf(settings.keySpacingDp to settings.keyVerticalSpacingDp)
 
 @Composable
-private fun RowScope.PreviewKey(key: KeyDef, settings: KeyboardSettings) {
-    KeyView(
-        key = key,
-        settings = settings,
-        colors = LocalNullboardColors.current,
-        shiftActive = false,
-        listening = false,
-        onPress = {},
-        onLongPress = {},
-        onRepeat = {},
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight(),
-    )
+private fun PreviewCard(settings: KeyboardSettings) {
+    val strings = LocalAppStrings.current
+    val colors = LocalNullboardColors.current
+    val fontFamily = remember(settings.font) { keyboardFontFamily(settings.font) }
+    var sample by remember { mutableStateOf("") }
+    var shift by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(SymbolPage.Letters) }
+    val rows = remember(page, settings.inputLanguage, settings.layout, settings.numberRow) {
+        when (page) {
+            SymbolPage.Letters -> when (settings.inputLanguage) {
+                InputLanguage.Japanese -> KeyboardLayouts.kana()
+                InputLanguage.Korean -> KeyboardLayouts.hangul()
+                else -> buildList {
+                    if (settings.numberRow) add(KeyboardLayouts.numberRow())
+                    addAll(KeyboardLayouts.letters(settings.layout, settings.inputLanguage))
+                }
+            }
+
+            SymbolPage.Symbols1 -> KeyboardLayouts.symbols(secondPage = false)
+            SymbolPage.Symbols2 -> KeyboardLayouts.symbols(secondPage = true)
+            SymbolPage.Emoji -> emptyList()
+        }
+    }
+
+    fun onKey(key: KeyDef) {
+        when (key.type) {
+            KeyType.Character -> {
+                sample += if (shift) key.shiftOutput ?: key.output.uppercase() else key.output
+                shift = false
+            }
+
+            KeyType.Space -> sample += " "
+            KeyType.Enter -> sample += "\n"
+            KeyType.Backspace -> if (sample.isNotEmpty()) sample = sample.dropLast(1)
+            KeyType.Shift -> shift = !shift
+            KeyType.Symbols -> page = SymbolPage.Symbols1
+            KeyType.SymbolsMore -> page = SymbolPage.Symbols2
+            KeyType.Letters -> page = SymbolPage.Letters
+            KeyType.Comma, KeyType.Period -> sample += key.output
+            else -> Unit
+        }
+    }
+
+    SettingsGroup(strings.previewLive) {
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .background(colors.surface, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = sample.ifEmpty { strings.previewPlaceholder },
+                    color = if (sample.isEmpty()) colors.mutedText else colors.keyText,
+                    fontFamily = fontFamily,
+                    fontSize = 15.sp,
+                    maxLines = 2,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(strings.previewTapHint, color = colors.mutedText, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
+            if (page == SymbolPage.Emoji) {
+                Text(strings.previewTapHint, color = colors.mutedText, fontSize = 12.sp)
+            } else {
+                rows.forEach { row ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(settings.keyHeightDp.dp)
+                            .padding(horizontal = 3.dp),
+                    ) {
+                        row.forEach { key ->
+                            KeyView(
+                                key = key,
+                                settings = settings,
+                                colors = colors,
+                                shiftActive = shift,
+                                listening = false,
+                                onPress = { onKey(it) },
+                                onLongPress = {},
+                                onRepeat = {},
+                                modifier = Modifier
+                                    .weight(key.weight)
+                                    .fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlineButton(strings.previewClear, Modifier.fillMaxWidth()) {
+                sample = ""
+                shift = false
+                page = SymbolPage.Letters
+            }
+        }
+    }
 }
 
 @Composable
@@ -765,6 +896,7 @@ private fun SetupCard(
     onFinish: () -> Unit,
 ) {
     val colors = LocalNullboardColors.current
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     val manager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
     val enabled = manager.enabledInputMethodList.any { it.packageName == context.packageName }
@@ -780,46 +912,46 @@ private fun SetupCard(
             .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {
-        Text("Bienvenido a Nullboard", color = colors.keyText, fontSize = 16.sp)
+        Text(strings.setupWelcome, color = colors.keyText, fontSize = 16.sp)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Tres pasos y listo. Todo se queda en tu dispositivo.",
+            strings.setupIntro,
             color = colors.mutedText,
             fontSize = 12.sp,
             lineHeight = 17.sp,
         )
         StepRow(
             number = "1",
-            title = "Activar el teclado",
-            subtitle = if (enabled) "Activado" else "Añádelo como teclado del sistema",
+            title = strings.step1Title,
+            subtitle = if (enabled) strings.stepDone else strings.step1Pending,
             done = enabled,
-            action = "Activar",
+            action = strings.actionActivate,
         ) {
             context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
         StepRow(
             number = "2",
-            title = "Elegirlo como entrada",
-            subtitle = if (selected) "Seleccionado" else "Elige Nullboard en el selector",
+            title = strings.step2Title,
+            subtitle = if (selected) strings.stepSelected else strings.step2Pending,
             done = selected,
-            action = "Elegir",
+            action = strings.actionChoose,
         ) {
             runCatching { manager.showInputMethodPicker() }
         }
         StepRow(
             number = "3",
-            title = "Micrófono (opcional)",
-            subtitle = if (micGranted) "Concedido" else "Solo para dictado, en el dispositivo",
+            title = strings.step3Title,
+            subtitle = if (micGranted) strings.stepGranted else strings.step3Pending,
             done = micGranted,
-            action = if (micGranted) "Listo" else "Permitir",
+            action = if (micGranted) strings.actionReady else strings.actionAllow,
         ) {
             if (!micGranted) onRequestMicPermission()
         }
         Spacer(Modifier.height(10.dp))
         if (enabled && selected) {
-            OutlineButton("Empezar a usar Nullboard", Modifier.fillMaxWidth()) { onFinish() }
+            OutlineButton(strings.startUsing, Modifier.fillMaxWidth()) { onFinish() }
         } else {
-            OutlineButton("Omitir por ahora", Modifier.fillMaxWidth()) { onFinish() }
+            OutlineButton(strings.skipForNow, Modifier.fillMaxWidth()) { onFinish() }
         }
     }
 }

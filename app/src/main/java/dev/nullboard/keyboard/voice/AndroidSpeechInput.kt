@@ -16,6 +16,7 @@ import java.util.Locale
 class AndroidSpeechInput(
     context: Context,
     private val locale: Locale = Locale.getDefault(),
+    private val errorMessage: ((Int) -> String)? = null,
 ) : SpeechInput {
 
     private val appContext = context.applicationContext
@@ -86,14 +87,14 @@ class AndroidSpeechInput(
         override fun onResults(results: Bundle?) {
             val text = results?.best()
             if (text.isNullOrBlank()) {
-                onError?.invoke("No se entendió el audio")
+                onError?.invoke(errorMessage?.invoke(SpeechRecognizer.ERROR_NO_MATCH) ?: "No se entendió el audio")
             } else {
                 onFinal?.invoke(text)
             }
         }
 
         override fun onError(error: Int) {
-            onError?.invoke(messageFor(error))
+            onError?.invoke(errorMessage?.invoke(error) ?: messageFor(error))
         }
     }
 

@@ -2,6 +2,7 @@ package dev.nullboard.keyboard.data.dictionary
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.nullboard.keyboard.data.persistence.DebouncedWriter
 import dev.nullboard.keyboard.data.security.LocalVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,8 @@ class UserDictionaryRepository(context: Context) {
 
     private val vault = LocalVault()
 
+    private val writer = DebouncedWriter()
+
     private val _entries = MutableStateFlow(load())
     val entries: StateFlow<List<LearnedWord>> = _entries.asStateFlow()
 
@@ -27,17 +30,21 @@ class UserDictionaryRepository(context: Context) {
         val next = LearnedWords.learn(_entries.value, word, limit)
         if (next == _entries.value) return
         _entries.value = next
-        persist(next)
+        writer.schedule { persist(_entries.value) }
     }
 
     fun trim(limit: Int) {
         val next = LearnedWords.trim(_entries.value, limit)
         if (next == _entries.value) return
         _entries.value = next
-        persist(next)
+        writer.schedule { persist(_entries.value) }
     }
 
+    /** Persists the pending snapshot now (called when the IME detaches). */
+    fun flush() = writer.flush { persist(_entries.value) }
+
     fun clear() {
+        writer.cancelPending()
         _entries.value = emptyList()
         prefs.edit().clear().apply()
     }

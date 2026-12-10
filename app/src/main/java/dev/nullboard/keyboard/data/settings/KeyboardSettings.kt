@@ -40,6 +40,16 @@ enum class KeyboardLayout(val label: String) {
     Dvorak("Dvorak"),
 }
 
+/** UI language. [code] is an empty string for "follow the system". */
+enum class UiLanguage(val label: String, val code: String) {
+    System("Sistema", ""),
+    Spanish("Español", "es"),
+    English("English", "en"),
+    French("Français", "fr"),
+    Italian("Italiano", "it"),
+    Portuguese("Português", "pt"),
+}
+
 enum class InputLanguage(val label: String, val code: String) {
     Spanish("Español", "es"),
     English("English", "en"),
@@ -85,9 +95,9 @@ data class KeyboardSettings(
     val keyShape: KeyShape = KeyShape.Squircle,
     val keyHeightDp: Int = 54,
     val fontSizeSp: Int = 20,
-    val showKeyBorders: Boolean = false,
     val numberRow: Boolean = false,
     val keySpacingDp: Int = 3,
+    val keyVerticalSpacingDp: Int = 2,
 
     val keyboardMode: KeyboardMode = KeyboardMode.Standard,
     val keyboardWidthPercent: Int = 88,
@@ -100,6 +110,7 @@ data class KeyboardSettings(
 
     val layout: KeyboardLayout = KeyboardLayout.QwertyEs,
     val inputLanguage: InputLanguage = InputLanguage.Spanish,
+    val uiLanguage: UiLanguage = UiLanguage.System,
     val showSuggestions: Boolean = true,
     val suggestionCount: Int = 3,
     val autoCapitalize: Boolean = true,

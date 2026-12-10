@@ -8,6 +8,23 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
 
 > «Nada sale de este dispositivo.»
 
+## Descarga — todo incluido, un solo archivo
+
+**[⬇ Descargar Nullboard.apk (última versión)](https://github.com/sazardev/Nullboard/releases/latest/download/Nullboard.apk)**
+
+Un solo APK con todo: los 4 diccionarios de palabras, todos los temas,
+idiomas, gestos, voz e IA local. Sin registro ni tienda.
+
+1. Descarga el APK en tu Android (permite «instalar apps desconocidas»
+   solo para esta instalación; la app no pide ese permiso por defecto).
+2. Ábrelo e instálalo.
+3. En **Ajustes › Sistema › Idiomas e introducción de texto › Teclado en
+   pantalla**, activa **Nullboard** y elígelo como teclado predeterminado.
+
+Otras versiones y notas de lanzamiento: [Releases](https://github.com/sazardev/Nullboard/releases).
+Desde la propia app (Ajustes › Actualizaciones) también puedes descargar e
+instalar la última versión cuando salga.
+
 ## Capturas
 
 | Teclado | Emojis | Ajustes |
@@ -35,9 +52,16 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
   completo o dividido en dos mitades).
 - **Aprendizaje local**: diccionario privado que aprende tus palabras al escribir
   y prioriza las sugerencias; límite configurable y borrado desde ajustes.
-- Páginas de símbolos (2), emojis por categorías con recientes, borrado con repetición.
-- Barra de sugerencias offline, historial de escritura/portapapeles y acciones de
-  reescritura (capitalizar, mayúsculas, minúsculas, título, limpiar espacios).
+- Páginas de símbolos (2), emojis por categorías con recientes y **sugeridos
+  según el texto** («gracias» 🙏, «cumpleaños» 🎂), borrado con repetición.
+- Barra de sugerencias offline (con coincidencia sin acentos y ranking por
+  frecuencia), historial de escritura/portapapeles con clips fijables como
+  recordatorios (pulsación larga 📌) y acciones de reescritura (capitalizar,
+  mayúsculas, minúsculas, título, limpiar espacios).
+- **Portapapeles y utilidades**: las copias se guardan como clips
+  automáticamente; copiar, cortar, pegar, seleccionar todo y recordar texto
+  desde el menú de utilidades. Los clips marcados como sensibles por Android
+  (contraseñas) nunca se leen.
 - **Idiomas de entrada**: español, inglés, francés, italiano, japonés (kana +
   conversión a kanji por diccionario), chino (pinyin → hanzi básico) y coreano
   (composición de hangul), cada uno con su vocabulario y acentos.
@@ -52,9 +76,11 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
 - **Escritura a mano**: pad de dibujo con reconocimiento por plantillas que
   aprende los caracteres que le enseñes, sin modelo ni red.
 - **Detalles de escritura**: emojis recientes persistentes, deshacer la
-  autocorrección con ⌫, cursor moviéndose al arrastrar sobre la barra espaciadora,
-  borrado de palabras arrastrando sobre ⌫ y borrado de entradas del historial con
-  pulsación larga.
+  autocorrección con ⌫, cursor moviéndose al arrastrar sobre la barra espaciadora
+  y borrado de palabras arrastrando sobre ⌫.
+- **Rendimiento**: persistencia diferida en segundo plano, vocabularios cargados
+  bajo demanda por idioma y sugerencias con salida anticipada; CI en GitHub y
+  releases por tag (`v*.*.*`) con firma opcional por secretos.
 - **Deslizar para escribir**: traza una palabra sobre las letras y se decodifica
   localmente con estela visual; se puede desactivar.
 - **Autocorrección local** (opcional) y **predicción de la siguiente palabra** a
@@ -69,7 +95,10 @@ configurable hasta el último detalle y pensado para funcionar **100 % offline**
 - Ajustes de privacidad, vista previa del teclado, restablecimiento completo y
   borrado de historial y diccionario.
 
-La interfaz está en español en esta versión; la i18n por recursos está en el roadmap.
+La interfaz está en español por defecto y traducida a inglés, francés,
+italiano y portugués (Ajustes › Apariencia › «Idioma de la interfaz», o
+sigue al sistema). El menú de utilidades incluye un traductor offline
+español ↔ inglés y lectura en voz alta (TTS) en el idioma de entrada.
 
 ## Privacidad
 

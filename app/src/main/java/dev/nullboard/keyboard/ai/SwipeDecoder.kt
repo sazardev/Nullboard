@@ -15,8 +15,11 @@ object SwipeDecoder {
         val scored = ArrayList<Pair<String, Int>>()
 
         for (raw in candidates) {
+            // Cheap rejects first: lowercasing the whole vocabulary per swipe
+            // dominated the decode time.
+            if (raw.length < 2 || raw.first().lowercaseChar() != first) continue
             val word = raw.lowercase()
-            if (word.length < 2 || !seen.add(word) || word.first() != first) continue
+            if (!seen.add(word)) continue
             val score = score(word, visited) ?: continue
             scored.add(raw to score)
         }

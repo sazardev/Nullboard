@@ -34,7 +34,7 @@ class NullboardApp : Application() {
 
     val aiEngines: AiEngineRegistry by lazy {
         AiEngineRegistry(
-            heuristics = InputLanguage.entries.associateWith { language ->
+            provider = { language ->
                 HeuristicAiEngine(
                     vocabulary = LanguageWords.load(this@NullboardApp, language),
                     history = { historyRepository.entries.value.map { it.text } },
