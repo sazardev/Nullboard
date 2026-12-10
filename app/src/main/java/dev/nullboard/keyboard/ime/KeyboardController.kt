@@ -1,8 +1,10 @@
 package dev.nullboard.keyboard.ime
 
 import android.Manifest
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.text.InputType
 import android.view.KeyEvent
@@ -11,6 +13,10 @@ import android.view.inputmethod.InputConnection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import dev.nullboard.keyboard.ai.AiEngineRegistry
 import dev.nullboard.keyboard.ai.LocalAiEngine
 import dev.nullboard.keyboard.ai.RewriteAction
@@ -23,8 +29,11 @@ import dev.nullboard.keyboard.data.learning.NgramModel
 import dev.nullboard.keyboard.data.learning.NgramRepository
 import dev.nullboard.keyboard.data.settings.KeyboardSettings
 import dev.nullboard.keyboard.data.settings.InputLanguage
+import dev.nullboard.keyboard.data.settings.MediaSource
 import dev.nullboard.keyboard.data.settings.SettingsRepository
 import dev.nullboard.keyboard.data.settings.VoiceEngineChoice
+import dev.nullboard.keyboard.gif.MediaDownloader
+import dev.nullboard.keyboard.gif.MediaItem
 import dev.nullboard.keyboard.handwriting.InkStroke
 import dev.nullboard.keyboard.handwriting.InkTemplateRepository
 import dev.nullboard.keyboard.language.HangulComposer
@@ -34,13 +43,21 @@ import dev.nullboard.keyboard.ui.keyboard.KeyDef
 import dev.nullboard.keyboard.ui.keyboard.KeyType
 import dev.nullboard.keyboard.ui.emoji.EmojiSuggester
 import dev.nullboard.keyboard.ui.keyboard.SymbolPage
+import dev.nullboard.keyboard.ui.settings.SettingsActivity
+import java.io.File
 import dev.nullboard.keyboard.ui.localization.AppStrings
 import java.util.Locale
 import dev.nullboard.keyboard.voice.AndroidSpeechInput
 import dev.nullboard.keyboard.voice.SpeechInput
 import dev.nullboard.keyboard.voice.TextSpeaker
 import dev.nullboard.keyboard.voice.WhisperCppSpeechInput
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Holds every piece of mutable IME state. The Compose UI reads it, the service
@@ -108,6 +125,7 @@ class KeyboardController(
 
     private var speechInput: SpeechInput? = null
     private var speaker: TextSpeaker? = null
+    private val mediaScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var lastSpaceTap = 0L
     private var lastCommitted = ""
     private var suggestionCachePrefix: String? = null
@@ -191,6 +209,57 @@ class KeyboardController(
         stopVoice()
         speaker?.shutdown()
         speaker = null
+        mediaScope.cancel()
+    }
+
+    fun setMediaSource(source: MediaSource) {
+        settingsRepository.update { it.copy(mediaSource = source) }
+    }
+
+    fun openSettings() {
+        runCatching {
+            context.startActivity(
+                Intent(context, SettingsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    /** Downloads [item] and inserts it as real content, falling back to its link. */
+    fun insertMedia(item: MediaItem) {
+        mediaScope.launch {
+            val file = MediaDownloader.download(context, item)
+            withContext(Dispatchers.Main) {
+                val inserted = file != null && commitMediaContent(file, item)
+                if (inserted) {
+                    message = strings().msgMediaInserted
+                } else {
+                    commitRaw(item.url)
+                    message = strings().msgMediaLinkInserted
+                }
+            }
+        }
+    }
+
+    private fun commitMediaContent(file: File, item: MediaItem): Boolean {
+        val ic = inputConnection ?: return false
+        val info = editorInfo ?: return false
+        val mime = item.mimeType()
+        val supported = EditorInfoCompat.getContentMimeTypes(info)
+        if (supported != null && supported.isNotEmpty() &&
+            mime !in supported && "*/*" !in supported && "image/*" !in supported
+        ) {
+            return false
+        }
+        return runCatching {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
+            val contentInfo = InputContentInfoCompat(
+                uri,
+                ClipDescription("Nullboard media", arrayOf(mime)),
+                null,
+            )
+            InputConnectionCompat.commitContent(ic, info, contentInfo, 0, null)
+        }.getOrDefault(false)
     }
 
     fun onSelectionChanged() {

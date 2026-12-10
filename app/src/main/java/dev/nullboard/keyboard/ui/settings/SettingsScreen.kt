@@ -60,6 +60,7 @@ import dev.nullboard.keyboard.data.settings.KeyboardLayout
 import dev.nullboard.keyboard.data.settings.KeyboardMode
 import dev.nullboard.keyboard.data.settings.KeyboardSettings
 import dev.nullboard.keyboard.data.settings.KeyboardTheme
+import dev.nullboard.keyboard.data.settings.MediaSource
 import dev.nullboard.keyboard.data.settings.SettingsRepository
 import dev.nullboard.keyboard.data.settings.TabletLayout
 import dev.nullboard.keyboard.data.settings.UiLanguage
@@ -557,10 +558,28 @@ fun SettingsScreen(
 
         item {
             SettingsGroup(strings.integrations) {
-                InfoNote(strings.integrationsGif)
-                InfoNote(
-                    strings.integrationsPluggable,
+                ToggleRow(
+                    title = strings.mediaOnline,
+                    subtitle = strings.mediaOnlineSub,
+                    checked = settings.mediaOnlineEnabled,
+                    onCheckedChange = { checked ->
+                        settingsRepository.update { it.copy(mediaOnlineEnabled = checked) }
+                    },
                 )
+                if (settings.mediaOnlineEnabled) {
+                    ChoiceRow(
+                        title = strings.mediaSource,
+                        options = MediaSource.entries.map { it.label },
+                        selectedIndex = MediaSource.entries.indexOf(settings.mediaSource),
+                        onSelect = { index ->
+                            settingsRepository.update {
+                                it.copy(mediaSource = MediaSource.entries[index])
+                            }
+                        },
+                    )
+                }
+                InfoNote(strings.mediaAttribution)
+                InfoNote(strings.integrationsPluggable)
                 InfoNote(strings.integrationsEmoji)
             }
         }
@@ -808,7 +827,7 @@ private fun PreviewCard(settings: KeyboardSettings) {
 
             SymbolPage.Symbols1 -> KeyboardLayouts.symbols(secondPage = false)
             SymbolPage.Symbols2 -> KeyboardLayouts.symbols(secondPage = true)
-            SymbolPage.Emoji -> emptyList()
+            SymbolPage.Emoji, SymbolPage.Media -> emptyList()
         }
     }
 

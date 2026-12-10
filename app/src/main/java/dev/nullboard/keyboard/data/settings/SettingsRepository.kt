@@ -76,6 +76,8 @@ class SettingsRepository(context: Context) {
             aiEngine = enum(KEY_AI_ENGINE, d.aiEngine),
             voiceEnabled = prefs.getBoolean(KEY_VOICE, d.voiceEnabled),
             voiceEngine = enum(KEY_VOICE_ENGINE, d.voiceEngine),
+            mediaOnlineEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, d.mediaOnlineEnabled),
+            mediaSource = enum(KEY_MEDIA_SOURCE, d.mediaSource),
         )
     }
 
@@ -121,6 +123,8 @@ class SettingsRepository(context: Context) {
             putString(KEY_AI_ENGINE, s.aiEngine.name)
             putBoolean(KEY_VOICE, s.voiceEnabled)
             putString(KEY_VOICE_ENGINE, s.voiceEngine.name)
+            putBoolean(KEY_MEDIA_ENABLED, s.mediaOnlineEnabled)
+            putString(KEY_MEDIA_SOURCE, s.mediaSource.name)
         }.apply()
     }
 
@@ -172,5 +176,7 @@ class SettingsRepository(context: Context) {
         const val KEY_AI_ENGINE = "ai_engine"
         const val KEY_VOICE = "voice"
         const val KEY_VOICE_ENGINE = "voice_engine"
+        const val KEY_MEDIA_ENABLED = "media_enabled"
+        const val KEY_MEDIA_SOURCE = "media_source"
     }
 }

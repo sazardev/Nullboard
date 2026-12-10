@@ -33,7 +33,7 @@ data class KeyDef(
         get() = label.ifEmpty { output }
 }
 
-enum class SymbolPage { Letters, Symbols1, Symbols2, Emoji }
+enum class SymbolPage { Letters, Symbols1, Symbols2, Emoji, Media }
 
 object Keys {
     val Shift = KeyDef(type = KeyType.Shift, label = "⇧")

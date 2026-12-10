@@ -77,6 +77,13 @@ enum class AiEngineChoice(val label: String) {
     LlamaCpp("Llama.cpp (no instalado)"),
 }
 
+/** Free, keyless stock-media sources for the GIF/photos panel. */
+enum class MediaSource(val label: String) {
+    Openverse("Openverse"),
+    Wikimedia("Wikimedia"),
+    Picsum("Picsum"),
+}
+
 enum class VoiceEngineChoice(val label: String) {
     System("Voz del sistema"),
     WhisperCpp("Whisper.cpp (no instalado)"),
@@ -133,4 +140,8 @@ data class KeyboardSettings(
     val aiEngine: AiEngineChoice = AiEngineChoice.Heuristic,
     val voiceEnabled: Boolean = true,
     val voiceEngine: VoiceEngineChoice = VoiceEngineChoice.System,
+
+    // Online media stays off until the user opts in: searching leaves the device.
+    val mediaOnlineEnabled: Boolean = false,
+    val mediaSource: MediaSource = MediaSource.Openverse,
 )

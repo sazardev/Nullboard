@@ -63,6 +63,7 @@ import dev.nullboard.keyboard.ui.components.DotGlyph
 import dev.nullboard.keyboard.ui.components.NbIcon
 import dev.nullboard.keyboard.ui.components.NbIconView
 import dev.nullboard.keyboard.ui.emoji.EmojiPicker
+import dev.nullboard.keyboard.ui.media.MediaPicker
 import dev.nullboard.keyboard.ui.localization.AppStrings
 import dev.nullboard.keyboard.ui.localization.LocalAppStrings
 import java.util.Locale
@@ -185,6 +186,21 @@ fun KeyboardRoot(controller: KeyboardController, systemLocale: Locale = Locale.g
                             onLetters = { controller.page = SymbolPage.Letters },
                             onSpace = { controller.onKey(Keys.Space) },
                             onEnter = { controller.onKey(Keys.Enter) },
+                            onMedia = { controller.page = SymbolPage.Media },
+                        )
+
+                        controller.page == SymbolPage.Media -> MediaPicker(
+                            colors = colors,
+                            fontFamily = fontFamily,
+                            enabled = settings.mediaOnlineEnabled,
+                            source = settings.mediaSource,
+                            onSourceChange = controller::setMediaSource,
+                            onInsert = controller::insertMedia,
+                            onOpenSettings = controller::openSettings,
+                            onBack = { controller.page = SymbolPage.Emoji },
+                            onDelete = { controller.onKey(Keys.Backspace) },
+                            onSpace = { controller.onKey(Keys.Space) },
+                            onEnter = { controller.onKey(Keys.Enter) },
                         )
 
                         else -> KeyboardKeys(
@@ -253,7 +269,7 @@ private fun KeyboardKeys(
 
             SymbolPage.Symbols1 -> KeyboardLayouts.symbols(secondPage = false)
             SymbolPage.Symbols2 -> KeyboardLayouts.symbols(secondPage = true)
-            SymbolPage.Emoji -> emptyList()
+            SymbolPage.Emoji, SymbolPage.Media -> emptyList()
         }
     }
     val split = isTablet &&

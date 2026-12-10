@@ -20,7 +20,7 @@ inteligente del mundo; intenta ser el más **claro, privado y tuyo**.
 
 | # | Principio | Consecuencia de diseño |
 | --- | --- | --- |
-| P1 | Offline por defecto y por diseño | Sin permiso `INTERNET`; motores locales detrás de interfaces |
+| P1 | Offline por defecto y por diseño | La red existe solo como excepción opt-in y apagada por defecto (actualizador de GitHub y medios stock); el resto son motores locales detrás de interfaces |
 | P2 | Privacidad verificable | Sin cuentas, analítica ni crash reporting; backups desactivados |
 | P3 | Minimalismo Nothing | Monocromo, matriz de puntos, acento como señal, cero adornos |
 | P4 | Configurable sin fricción | Ajustes con efecto inmediato; nada de menús profundos |
@@ -58,7 +58,8 @@ historial.
   que escribes para predecir la siguiente palabra, con borrado explícito.
 - **Seguridad**: cifrado en reposo de los datos aprendidos con una clave del
   Android Keystore, modo incógnito y borrado conjunto.
-- **Actualización automática opcional** desde GitHub Releases: consulta la última versión, descarga el APK y abre el instalador del sistema. Es la única función de red y está documentada como excepción opt-in.
+- **Actualización automática opcional** desde GitHub Releases: consulta la última versión, descarga el APK y abre el instalador del sistema. Excepción de red documentada y opt-in.
+- **GIF e imágenes stock gratuitas (opt-in, apagado por defecto)**: panel accesible desde la página de emojis (botón «GIF») con fuentes sin clave ni registro — Openverse, Wikimedia Commons y Picsum — detrás de `MediaProvider` (con adaptador a `GifProvider`). Solo se hacen peticiones cuando el ajuste «GIF e imágenes online» está activo y el panel está abierto; las búsquedas son la query del usuario o temas prefijados. Al tocar una pieza se descarga a caché (máx. 15 MB, con verificación del formato real) y se inserta como contenido real vía `commitContent` si el editor lo acepta; si no, se pega el enlace. Cada pieza conserva su licencia: la atribución se muestra en el panel y debe respetarse al compartirla.
 - **Configuración**: tema automático del sistema y número de sugerencias.
 - **Detalles de escritura**: emojis recientes persistentes, deshacer
   autocorrección, cursor por arrastre en el espacio y borrado individual del historial.
@@ -73,7 +74,7 @@ historial.
 
 ### 4.2 Fuera de alcance (v0.2)
 
-- LLM real instalado (llama.cpp), whisper.cpp y proveedor GIF.
+- LLM real instalado (llama.cpp) y whisper.cpp.
 - Predicción neuronal y reconocimiento de gestos con modelo probabilístico.
 - Conversión morfológica completa de japonés y chino (requiere diccionarios y
   modelos de contexto).
@@ -151,7 +152,9 @@ historial.
 | Aprender palabras | `learn_words` | Sí | Sí / No | Diccionario local que alimenta las sugerencias |
 | Aprender contexto | `learn_context` | Sí | Sí / No | N-gramas locales para predecir la siguiente palabra |
 | Modo incógnito | `incognito` | No | Sí / No | No guarda ni aprende nada de lo escrito |
-| Buscar actualizaciones | `check_updates` | Sí | Sí / No | Consulta GitHub al abrir la app (única red, opt-in) |
+| Buscar actualizaciones | `check_updates` | Sí | Sí / No | Consulta GitHub al abrir la app (red opt-in)
+| GIF e imágenes online | `media_enabled` | **No** | Sí / No | Habilita el panel GIF/fotos (Openverse/Wikimedia/Picsum, gratis y sin clave); apagado por defecto |
+| Fuente de medios | `media_source` | Openverse | Openverse / Wikimedia / Picsum | Catálogo usado por el panel de medios |
 | Límite del diccionario | `dictionary_limit` | 500 | 100–2000 (paso 100) | Palabras aprendidas máximas |
 | IA local | `ai` | Sí | Sí / No | Sugerencias + acciones de reescritura |
 | Motor de IA | `ai_engine` | Heurístico | Heurístico / Llama.cpp (no instalado) | Implementación usada |
@@ -215,8 +218,8 @@ tiempo de ejecución). `INTERNET` está deliberadamente ausente.
 
 ## 10. Roadmap
 
-1. **v0.3** — Proveedor GIF local + `TenorGifProvider` opcional y explícito; más
-   emojis y búsqueda por nombre.
+1. **v0.3** — Panel GIF/fotos con fuentes gratuitas sin clave (Openverse,
+   Wikimedia, Picsum), opt-in y apagado por defecto; más emojis.
 2. **v0.4** — Motor llama.cpp real (modelo descargable por el usuario) y
    whisper.cpp embebido con modelos opcionales.
 3. **v0.5** — Mejoras del gesto y de la predicción (modelo probabilístico),

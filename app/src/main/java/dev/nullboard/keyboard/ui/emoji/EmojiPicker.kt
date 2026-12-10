@@ -48,6 +48,7 @@ fun EmojiPicker(
     onLetters: () -> Unit,
     onSpace: () -> Unit,
     onEnter: () -> Unit,
+    onMedia: () -> Unit = {},
 ) {
     // Select by category name: Recents/Suggested appear and disappear, which
     // would silently shift a numeric index to a different category.
@@ -89,6 +90,21 @@ fun EmojiPicker(
                         fontSize = 11.sp,
                     )
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.accent)
+                    .clickable { onMedia() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                val onAccent = if (colors.accent.luminance() > 0.5f) Color.Black else Color.White
+                Text(
+                    text = "GIF ▣",
+                    color = onAccent,
+                    fontFamily = fontFamily,
+                    fontSize = 11.sp,
+                )
             }
         }
 

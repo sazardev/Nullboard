@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico.
 
+## [0.4.0] - 2026-12-09
+
+### Añadido
+
+- **GIF e imágenes stock gratuitas**: panel nuevo (botón «GIF» en la página
+  de emojis) con pestañas GIF/Fotos, temas rápidos, búsqueda y tres fuentes
+  sin clave ni registro — Openverse, Wikimedia Commons y Picsum — detrás de
+  `MediaProvider`. Al tocar una pieza se inserta como contenido real en el
+  editor (`commitContent`, con descarga a caché verificada) o, si el editor
+  no lo acepta, su enlace. Es opt-in y está **apagado por defecto**
+  (Ajustes › Integraciones; documentado en `docs/SPEC.md`).
+
 ## [0.3.0] - 2026-12-09
 
 ### Añadido
